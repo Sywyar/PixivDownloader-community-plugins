@@ -19,7 +19,7 @@ export function mergedRequest(number, current, call = api, readGit = git) {
     const checks = list(`${prefix}/commits/${sha(pr.head.sha)}/check-runs?filter=latest`, 'check_runs', call);
     for (const name of policy.requiredContexts) {
         const matches = checks.filter(row => row.name === name && id(row.app.id) === id(policy.gateApp.id)
-            && row.app.slug === policy.gateApp.slug && row.head_sha === pr.head.sha && row.external_id?.endsWith(':' + pr.number));
+            && row.head_sha === pr.head.sha && row.external_id?.endsWith(':' + pr.number));
         if (matches.length !== 1 || matches[0].status !== 'completed' || matches[0].conclusion !== 'success') throw new Error('MERGED_ADMISSION_INVALID');
     }
     return { pr, checks };

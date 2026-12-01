@@ -138,7 +138,7 @@ test('已合并整代状态驱动 Release 更新，响应丢失回读且只读�
         if (route === `${prefix}/pulls/3`) return structuredClone(pr);
         if (route === `${prefix}/pulls/3/files`) throw new Error('GITHUB_DIFF_UNAVAILABLE_HTTP_500');
         if (route.endsWith('/check-runs')) return [{ total_count: 4, check_runs: policy.requiredContexts.map((name, i) => ({
-            id: i + 1, name, app: policy.gateApp, head_sha: generated, external_id: '17:1:3', status: 'completed', conclusion: 'success' })) }];
+            id: i + 1, name, app: { ...policy.gateApp, slug: 'renamed-app' }, head_sha: generated, external_id: '17:1:3', status: 'completed', conclusion: 'success' })) }];
         if (route.startsWith(`${prefix}/git/commits/`)) {
             const sha = route.split('/').at(-1);
             return { sha, parents: (sha === generated ? [head] : [source, generated]).map(sha => ({ sha })) };

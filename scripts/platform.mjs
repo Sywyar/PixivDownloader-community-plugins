@@ -70,7 +70,7 @@ function workflowExecution(workflowPath, env, call, readGit, notification) {
     }
     const run = trustedRun(env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT, workflowPath, current, call, readGit,
         env.GITHUB_WORKFLOW_SHA);
-    if (run.sourceSha !== source || run.actor.login !== env.GITHUB_ACTOR
+    if (run.sourceSha !== source || id(run.actor.id) !== env.GITHUB_ACTOR_ID
         || run.triggering_actor.login !== env.GITHUB_TRIGGERING_ACTOR) throw new Error('WORKFLOW_ACTOR_INVALID');
     return { current, run };
 }

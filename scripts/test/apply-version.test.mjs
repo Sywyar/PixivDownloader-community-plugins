@@ -163,7 +163,7 @@ for (const withContent of [false, true]) test(`普通 Approve 签发、发布及
         if (route === `${prefix}/pulls/7`) return structuredClone(mergedPr);
         if (route === `${prefix}/pulls/7/files`) return [[...inputFiles, ...files]];
         if (route.endsWith('/check-runs')) return [{ total_count: 4, check_runs: policy.requiredContexts.map((name, i) => ({
-            id: i + 1, name, app: policy.gateApp, head_sha: generated, external_id: '91:1:7', status: 'completed', conclusion: 'success' })) }];
+            id: i + 1, name, app: { ...policy.gateApp, slug: 'renamed-app' }, head_sha: generated, external_id: '91:1:7', status: 'completed', conclusion: 'success' })) }];
         if (route.startsWith(`${prefix}/git/commits/`)) {
             const sha = route.split('/').at(-1);
             return { sha, parents: (sha === generated ? [pr.head.sha, current] : [current, generated]).map(sha => ({ sha })) };

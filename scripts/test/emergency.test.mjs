@@ -100,7 +100,7 @@ for (const sameRepository of [false, true]) test(`紧急请求${sameRepository ?
         }
         if (endpoint.startsWith(source + '/git/ref/heads/')) return { object: { sha: f.pr.head.sha } };
         if (endpoint === `${prefix}/check-runs` && options.method === 'POST') {
-            const result = { ...body, id: String(checks.size + 1), app: policy.gateApp };
+            const result = { ...body, id: String(checks.size + 1), app: { ...policy.gateApp, slug: 'renamed-app' } };
             checks.set(result.id, result); return result;
         }
         if (endpoint.startsWith(`${prefix}/check-runs/`)) return checks.get(endpoint.split('/').at(-1));
@@ -201,9 +201,9 @@ test('双边转移检查原所有者密钥紧急状态并撤回开放请求的�
         if (endpoint.startsWith(`${prefix}/pulls?state=open&base=`)) return [[pr]];
         if (endpoint.startsWith(`${prefix}/pulls/7/files?`)) return [[{ filename: file }]];
         if (endpoint === `${prefix}/check-runs` && options.method === 'POST') {
-            writes.push(options.body); return { ...options.body, id: '71', app: policy.gateApp };
+            writes.push(options.body); return { ...options.body, id: '71', app: { ...policy.gateApp, slug: 'renamed-app' } };
         }
-        if (endpoint === `${prefix}/check-runs/71`) return { ...writes.at(-1), id: '71', app: policy.gateApp };
+        if (endpoint === `${prefix}/check-runs/71`) return { ...writes.at(-1), id: '71', app: { ...policy.gateApp, slug: 'renamed-app' } };
         return f.call(endpoint, options);
     }, pr.head.repo.full_name, new Map([[head, new Map([[file, requestBytes]])]]));
     assert.throws(() => authorizeEmergencyKeys(sdk, checked, f.current, pr, call), /KEY_DECLARED_COMPROMISED/);

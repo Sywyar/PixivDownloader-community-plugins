@@ -12,11 +12,11 @@ test('发布与通知分别绑定原生发布工作流，不能借审核通知�
     const current = 'a'.repeat(40), workflow = '.github/workflows/community-publication.yml';
     const repo = { id: policy.repositoryId, full_name: policy.repository, owner: { id: policy.repositoryOwnerId, type: 'User' },
         default_branch: policy.defaultBranch, archived: false, private: false };
-    const actor = { login: policy.repository.split('/')[0] };
+    const actor = { id: policy.repositoryOwnerId, login: policy.repository.split('/')[0] };
     const env = { GITHUB_REPOSITORY: policy.repository, GITHUB_REPOSITORY_ID: policy.repositoryId,
         GITHUB_REF: 'refs/heads/master', GITHUB_REF_PROTECTED: 'true', GITHUB_WORKFLOW_SHA: current,
         GITHUB_WORKFLOW_REF: `${policy.repository}/${workflow}@refs/heads/master`, GITHUB_RUN_ID: '11', GITHUB_RUN_ATTEMPT: '1',
-        GITHUB_ACTOR: actor.login, GITHUB_TRIGGERING_ACTOR: actor.login };
+        GITHUB_ACTOR_ID: actor.id, GITHUB_TRIGGERING_ACTOR: actor.login };
     const run = { id: 11, run_attempt: 1, repository: repo, head_repository: repo, workflow_id: 12, path: workflow,
         head_branch: 'master', head_sha: current, event: 'push', actor, triggering_actor: actor };
     const call = endpoint => {
@@ -81,7 +81,7 @@ test('真实 Git 合并第一父链定位批准 PR，后续改写和伪造作者
         if (endpoint === `${prefix}/pulls/3`) return pr;
         if (endpoint.startsWith(`${prefix}/pulls/3/files?`)) return [[{ filename: file, status: 'added' }]];
         if (endpoint.includes('/check-runs?')) return [{ total_count: 4, check_runs: policy.requiredContexts.map((name, i) => ({ id: 11 + i, name,
-            head_sha: head, app: policy.gateApp, external_id: '17:1:3', status: 'completed', conclusion: 'success' })) }];
+            head_sha: head, app: { ...policy.gateApp, slug: 'renamed-app' }, external_id: '17:1:3', status: 'completed', conclusion: 'success' })) }];
         throw new Error('Unexpected request ' + endpoint);
     };
     assert.equal(introducedBy(file, merge, call, args => git(args)).pr.user.id, 101);

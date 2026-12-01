@@ -61,7 +61,7 @@ function fixture() {
         if (endpoint === prefix + '/pulls/7' && !options.method) return structuredClone(pr);
         if (endpoint === prefix + '/branches/master') return { commit: { sha: base } };
         if (endpoint.includes('/check-runs?')) return [{ total_count: 4, check_runs: policy.requiredContexts.map((name, index) => ({
-            id: index + 1, name, head_sha: head, app: policy.gateApp, external_id: '61:1:7',
+            id: index + 1, name, head_sha: head, app: { ...policy.gateApp, slug: 'renamed-app' }, external_id: '61:1:7',
             status: 'completed', conclusion: f.conclusion })) }];
         if (endpoint === prefix + '/git/commits/' + merged) return { sha: merged, parents: [{ sha: base }, { sha: head }] };
         if (options.method) {

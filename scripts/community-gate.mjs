@@ -62,7 +62,7 @@ export async function publish(number, context, prepared, call = api, write = api
                     external_id: id(context.run.id) + ':' + context.run.run_attempt + ':' + number,
                     details_url: 'https://github.com/' + policy.repository + '/actions/runs/' + id(context.run.id) } });
             checks.push(id(check.id));
-            if (id(check.app.id) !== id(policy.gateApp.id) || check.app.slug !== policy.gateApp.slug || check.head_sha !== head) {
+            if (id(check.app.id) !== id(policy.gateApp.id) || check.head_sha !== head) {
                 throw new Error('CHECK_PUBLISHER_MISMATCH');
             }
         }

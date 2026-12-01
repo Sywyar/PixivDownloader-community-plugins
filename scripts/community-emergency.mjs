@@ -30,7 +30,7 @@ export function emergencyCheck(context, pr, conclusion, summary, call = api, tok
         details_url: `https://github.com/${policy.repository}/actions/runs/${id(context.run.id)}`,
         output: { title: 'Community emergency declaration', summary },
     } });
-    if (id(result.app.id) !== id(policy.gateApp.id) || result.app.slug !== policy.gateApp.slug
+    if (id(result.app.id) !== id(policy.gateApp.id)
         || result.head_sha !== pr.head.sha) throw new Error('CHECK_PUBLISHER_MISMATCH');
     return result;
 }
@@ -96,7 +96,7 @@ export function invalidatePending(context, fingerprints, sdk, call = api, token 
             external_id: `${id(context.run.id)}:${context.run.run_attempt}:${pr.number}`,
             output: { title: 'Emergency state changed', summary: 'An emergency declaration requires fresh authorization checks before this request can merge.' },
         } });
-        if (id(result.app.id) !== id(policy.gateApp.id) || result.app.slug !== policy.gateApp.slug
+        if (id(result.app.id) !== id(policy.gateApp.id)
             || result.head_sha !== pr.head.sha) throw new Error('CHECK_PUBLISHER_MISMATCH');
         const check = call(`${prefix}/check-runs/${id(result.id)}`);
         if (id(check.app.id) !== id(policy.gateApp.id) || check.head_sha !== pr.head.sha

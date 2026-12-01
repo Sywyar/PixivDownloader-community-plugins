@@ -45,7 +45,7 @@ export async function mergeStatus(context, sdk, number, head, { call = api, read
         const pr = bound();
         const checks = list(`${prefix}/commits/${sha(head)}/check-runs?filter=latest`, 'check_runs', call);
         const selected = policy.requiredContexts.map(name => checks.filter(row => row.name === name
-            && row.head_sha === head && id(row.app.id) === id(policy.gateApp.id) && row.app.slug === policy.gateApp.slug
+            && row.head_sha === head && id(row.app.id) === id(policy.gateApp.id)
             && row.external_id?.endsWith(':' + number)));
         if (selected.every(rows => rows.length === 1 && rows[0].status === 'completed' && rows[0].conclusion === 'success')) {
             reevaluate();

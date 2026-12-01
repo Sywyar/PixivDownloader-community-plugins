@@ -102,8 +102,8 @@
     },
     {
       "path": "scripts/platform.mjs",
-      "size": 13915,
-      "sha256": "cec7283947d149b57743355aa73f2cb72195652712af179cb0eca5844cff6e5e"
+      "size": 13919,
+      "sha256": "8015447677d04cea11286d6faf97296eaf3385fbf3ad1328d907115e14124e92"
     },
     {
       "path": "scripts/project.mjs",
