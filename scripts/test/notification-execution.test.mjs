@@ -37,11 +37,11 @@ function fixture(t, workflow, event, schemas = true) {
     const current = git(['commit-tree', git(['write-tree']), '-p', source], 'Merged data\n');
     const repo = { id: policy.repositoryId, full_name: policy.repository, owner: { id: policy.repositoryOwnerId, type: 'User' },
         default_branch: policy.defaultBranch, private: false, archived: false };
-    const actor = { login: 'fixture' }, workflowPath = `.github/workflows/${workflow}.yml`;
+    const actor = { id: '101', login: 'fixture' }, workflowPath = `.github/workflows/${workflow}.yml`;
     const env = { GITHUB_REPOSITORY: policy.repository, GITHUB_REPOSITORY_ID: policy.repositoryId,
         GITHUB_REF: `refs/heads/${policy.defaultBranch}`, GITHUB_REF_PROTECTED: 'true', GITHUB_WORKFLOW_SHA: source,
         GITHUB_WORKFLOW_REF: `${policy.repository}/${workflowPath}@refs/heads/${policy.defaultBranch}`,
-        GITHUB_RUN_ID: '11', GITHUB_RUN_ATTEMPT: '1', GITHUB_ACTOR: actor.login, GITHUB_TRIGGERING_ACTOR: actor.login };
+        GITHUB_RUN_ID: '11', GITHUB_RUN_ATTEMPT: '1', GITHUB_ACTOR_ID: actor.id, GITHUB_TRIGGERING_ACTOR: actor.login };
     const run = { id: 11, workflow_id: 12, run_attempt: 1, repository: repo, head_repository: repo, path: workflowPath,
         head_branch: policy.defaultBranch, head_sha: source, event, actor, triggering_actor: actor };
     const pr = { number: 7, state: 'closed', merged: true, user: { type: 'User' },
@@ -103,7 +103,7 @@ test('通知仍拒绝变化的执行代码、无关历史、错误执行器和�
     for (const [workflow, event, check] of notifications) {
         const f = fixture(t, workflow, event);
         for (const patch of [{ GITHUB_WORKFLOW_SHA: f.current }, { GITHUB_REF_PROTECTED: 'false' },
-            { GITHUB_REF: 'refs/heads/untrusted' }, { GITHUB_ACTOR: 'other' }, { GITHUB_TRIGGERING_ACTOR: 'other' },
+            { GITHUB_REF: 'refs/heads/untrusted' }, { GITHUB_ACTOR_ID: '999' }, { GITHUB_TRIGGERING_ACTOR: 'other' },
             { GITHUB_REPOSITORY_ID: '999' }, { GITHUB_WORKFLOW_REF: 'untrusted/workflow' }]) {
             assert.throws(() => check({ ...f.env, ...patch }, f.call, f.git));
         }

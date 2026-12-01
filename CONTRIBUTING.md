@@ -68,7 +68,7 @@ npm run labels:apply
 
 ## 检查、裁决表单与候选归档
 
-主线 PR 要求四项绑定 `sywyar-pixivdownloader-gate` App 的必需检查：`community/validation`、`community/risk-review`、`community/human-review`、`community/admission`（普通 CI 同名检查不授予准入）。
+主线 PR 要求四项绑定 Gate App（ID `4837005`）的必需检查：`community/validation`、`community/risk-review`、`community/human-review`、`community/admission`（普通 CI 同名检查不授予准入）。
 
 ### 审核裁决表单（**Community review decision**）
 

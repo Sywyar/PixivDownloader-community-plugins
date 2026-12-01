@@ -77,7 +77,7 @@ function fixture() {
         if (options.method && options.method !== 'GET') {
             state.writes.push({ route, ...options });
             if (route === prefix + '/check-runs') {
-                const check = { id: state.checks.size + 1, app: { id: policy.gateApp.id, slug: policy.gateApp.slug }, ...options.body };
+                const check = { id: state.checks.size + 1, app: { ...policy.gateApp, slug: 'renamed-app' }, ...options.body };
                 state.checks.set(String(check.id), check); return structuredClone(check);
             }
             if (route.startsWith(prefix + '/check-runs/')) {
@@ -128,7 +128,7 @@ test('来源和路径边界拒绝候选执行器、错误身份、混合动作�
         GITHUB_REF: 'refs/heads/' + policy.defaultBranch, GITHUB_REF_PROTECTED: 'true',
         GITHUB_WORKFLOW_REF: policy.repository + '/' + decisionPath + '@refs/heads/' + policy.defaultBranch,
         GITHUB_WORKFLOW_SHA: current, GITHUB_RUN_ID: '71', GITHUB_RUN_ATTEMPT: '1',
-        GITHUB_ACTOR: state.owner.login, GITHUB_TRIGGERING_ACTOR: state.owner.login };
+        GITHUB_ACTOR_ID: String(state.owner.id), GITHUB_TRIGGERING_ACTOR: state.owner.login };
     execution(decisionPath, env, call, readGit);
     assert.throws(() => execution(decisionPath, { ...env, GITHUB_REF: 'refs/heads/candidate' }, call, readGit));
     state.run.head_sha = 'c'.repeat(40);
@@ -164,7 +164,7 @@ test('目标事件要求受保护执行上下文，投稿 head 和关闭后的�
         GITHUB_REF: 'refs/heads/' + policy.defaultBranch, GITHUB_REF_PROTECTED: 'true',
         GITHUB_WORKFLOW_REF: policy.repository + '/' + gatePath + '@refs/heads/' + policy.defaultBranch,
         GITHUB_WORKFLOW_SHA: current, GITHUB_RUN_ID: '71', GITHUB_RUN_ATTEMPT: '1',
-        GITHUB_ACTOR: state.owner.login, GITHUB_TRIGGERING_ACTOR: state.owner.login };
+        GITHUB_ACTOR_ID: String(state.owner.id), GITHUB_TRIGGERING_ACTOR: state.owner.login };
     const protectedGit = args => {
         assert(!args.some(arg => arg.includes(head)), '投稿 head 不属于受保护执行来源');
         return readGit(args);
