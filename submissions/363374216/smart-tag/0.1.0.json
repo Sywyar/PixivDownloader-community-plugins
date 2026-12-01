@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "publisherId": "aoi-tsuki",
+  "pluginId": "smart-tag",
+  "version": "0.1.0",
+  "source": {
+    "repository": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag",
+    "commit": "d9600ce20196ebcc18b6fb7082d6ffed2bf938b9",
+    "previousReviewedCommit": null,
+    "archive": {
+      "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/archive/d9600ce20196ebcc18b6fb7082d6ffed2bf938b9.zip",
+      "size": 71578,
+      "sha256": "8179ac152ba0a2f88e0047b6329fe91f28e1a8af5bd3d0fd3554e252ae26af34"
+    }
+  },
+  "buildProfile": {
+    "id": "maven-java25-v1",
+    "projectDir": ".",
+    "artifactPath": "target/pixivdownload-plugin-smart-tag-0.1.0.jar"
+  },
+  "license": {
+    "expression": "MIT",
+    "files": [
+      {
+        "path": "LICENSE",
+        "size": 1066,
+        "sha256": "d09e61fb30070a66a03486a59154f10f2a4eb1e0ae45dea789dcedf99d05bcc5"
+      }
+    ]
+  },
+  "package": {
+    "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/candidate-smart-tag-0.1.0-d9600ce20196ebcc18b6fb7082d6ffed2bf938b9/pixivdownload-plugin-smart-tag-0.1.0.jar",
+    "expectedSize": 50492,
+    "sha256": "e9d6754c56f1d8826331adc9d4122d893d2591239e6ba6c31cd739fd6a8d2c8e",
+    "signature": {
+      "formatVersion": 1,
+      "algorithm": "Ed25519",
+      "keyId": "d57d0cf1-1eed-42a4-94cc-ef6af9333866",
+      "value": "pBsBMl88uKqAEGQGjTz4PKhBamGzfTGqd7ZbjMyhFfoxlBt1ov70TpEcJ3OJGL3UDI2HgkYULkaKdywG4eW8Bg=="
+    }
+  },
+  "market": {
+    "defaultLocale": "zh-CN",
+    "displayName": {
+      "zh-CN": "智能标签"
+    },
+    "summary": {
+      "zh-CN": "给已下载的 Pixiv 作品打 AI 标签：只用标题、简介、Pixiv 原生标签和作者，不看图、不改原生标签。"
+    },
+    "category": "utility",
+    "tags": [
+      "ai",
+      "gallery",
+      "artwork",
+      "metadata",
+      "collections"
+    ],
+    "links": [
+      {
+        "kind": "repository",
+        "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag"
+      }
+    ],
+    "homepageUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag"
+  },
+  "content": {
+    "releaseNotes": {
+      "zh-CN": {
+        "format": "markdown",
+        "asset": {
+          "name": "content-0f1061df06dae8cba71df83439a23b03301588242871e05ae50fac237ccff032.md",
+          "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/market-content-smart-tag-0.1.0/content-0f1061df06dae8cba71df83439a23b03301588242871e05ae50fac237ccff032.md",
+          "mediaType": "text/markdown",
+          "size": 2935,
+          "sha256": "0f1061df06dae8cba71df83439a23b03301588242871e05ae50fac237ccff032"
+        },
+        "sourcePath": "CHANGELOG.md",
+        "sourceUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/blob/d9600ce20196ebcc18b6fb7082d6ffed2bf938b9/CHANGELOG.md",
+        "resources": {}
+      }
+    },
+    "changelog": {
+      "zh-CN": {
+        "format": "markdown",
+        "asset": {
+          "name": "content-53514f7394167a65f14a1839cbd38054804160f4aadbb91539b97e0390cf16e9.md",
+          "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/market-content-smart-tag-0.1.0/content-53514f7394167a65f14a1839cbd38054804160f4aadbb91539b97e0390cf16e9.md",
+          "mediaType": "text/markdown",
+          "size": 2948,
+          "sha256": "53514f7394167a65f14a1839cbd38054804160f4aadbb91539b97e0390cf16e9"
+        },
+        "sourcePath": "CHANGELOG.md",
+        "sourceUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/blob/d9600ce20196ebcc18b6fb7082d6ffed2bf938b9/CHANGELOG.md",
+        "resources": {}
+      }
+    }
+  }
+}
