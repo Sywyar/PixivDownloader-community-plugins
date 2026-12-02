@@ -106,7 +106,7 @@ test('真实交接 ZIP 保留精确字节；Draft 归档重复和中断恢复不
     assert.deepEqual(restored.candidate, candidate);
     assert.deepEqual(fs.readFileSync(path.join(restored.directory, 'plugin.jar')), bytes);
     const run = { id: 301, run_attempt: 1, event: 'pull_request_target', status: 'completed', conclusion: 'success',
-        path: buildPath, repository: { id: policy.repositoryId }, head_repository: { id: policy.repositoryId }, workflow_id: 501 };
+        path: buildPath, repository: { id: policy.repositoryId }, head_repository: { id: checked.pr.headId }, workflow_id: 501 };
     const pull = { number: 17, state: 'open', user: { type: 'User', id: 101 },
         head: { sha: checked.pr.head, repo: { id: checked.pr.headId } }, base: { ref: policy.defaultBranch, repo: { id: policy.repositoryId } } };
     const marker = { repositoryId: policy.repositoryId, repositoryOwnerId: policy.repositoryOwnerId, workflowPath: buildPath,
@@ -210,14 +210,20 @@ test('真实交接 ZIP 保留精确字节；Draft 归档重复和中断恢复不
         const previous = run[key]; run[key] = value;
         assert.throws(() => verifyBuildRun(candidate, execution.workflowSha, call, readGit), /BUILD_RUN_INVALID/u); run[key] = previous;
     }
+    run.head_repository.id = policy.repositoryId;
+    assert.throws(() => verifyBuildRun(candidate, execution.workflowSha, call, readGit), /BUILD_RUN_INVALID/u);
+    run.head_repository.id = checked.pr.headId;
     marker.workflowSha = 'c'.repeat(40);
     assert.throws(() => verifyBuildRun(candidate, execution.workflowSha, call, readGit), /BUILD_EXECUTION_CHANGED/u);
     marker.workflowSha = execution.workflowSha;
     Object.assign(run, { event: 'workflow_dispatch', head_branch: policy.defaultBranch, head_sha: execution.workflowSha });
+    assert.throws(() => verifyBuildRun(candidate, execution.workflowSha, call, readGit), /BUILD_RUN_INVALID/u);
+    run.head_repository.id = policy.repositoryId;
     verifyBuildRun(candidate, execution.workflowSha, call, readGit);
     run.head_branch = 'candidate';
     assert.throws(() => verifyBuildRun(candidate, execution.workflowSha, call, readGit), /BUILD_RUN_INVALID/u);
     run.event = 'pull_request_target';
+    run.head_repository.id = checked.pr.headId;
     pull.head.sha = 'd'.repeat(40);
     assert.throws(() => verifyBuildRun(candidate, execution.workflowSha, call, readGit), /BUILD_PR_CHANGED/u);
     candidate.inputs.submissionSha256 = 'e'.repeat(64);

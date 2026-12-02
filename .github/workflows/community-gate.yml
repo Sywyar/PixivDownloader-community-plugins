@@ -109,9 +109,13 @@ jobs:
     if: always() && (needs.gate.outputs.projections || '[]') != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: community-publication
+      queue: max
     permissions:
       contents: read
       actions: read
+      checks: read
       pull-requests: write
       issues: write
     steps:

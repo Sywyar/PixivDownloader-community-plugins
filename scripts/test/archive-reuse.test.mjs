@@ -74,7 +74,7 @@ function fixture(t) {
             if (route.endsWith('/jobs')) return [{ total_count: 1, jobs: [{ id: Number(runId), run_id: Number(runId), name: 'Build and scan version',
                 conclusion: 'success', steps: [{ name: 'Bind protected build execution', conclusion: 'success' }] }] }];
             return { id: Number(runId), run_attempt: candidate.runAttempt, workflow_id: 51, event: 'pull_request_target',
-                path: buildPath, status: 'completed', conclusion: 'success', repository: { id: policy.repositoryId }, head_repository: { id: policy.repositoryId } };
+                path: buildPath, status: 'completed', conclusion: 'success', repository: { id: policy.repositoryId }, head_repository: { id: candidate.pr.headId } };
         }
         if (route.endsWith('/workflows/51')) return { id: 51, path: buildPath };
         if (route.endsWith('/logs')) {

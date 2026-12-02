@@ -32,7 +32,7 @@ export const inputsFrom = payload => {
         organizationRepresentations: value.organizationRepresentations ?? '' };
 };
 
-export async function preparePublication(context, inputs, sdk, { call = api, checkCall = github, readGit } = {}) {
+export async function preparePublication(context, inputs, sdk, { call = api, checkCall = github, readGit, fetch } = {}) {
     if (!context.automatic && context.run.event !== 'workflow_dispatch') throw new Error('PUBLICATION_DISPATCH_REQUIRED');
     if (!context.automatic && !reviewers(call).includes(id(context.run.triggering_actor.id))) throw new Error('PUBLICATION_REVIEWER_REQUIRED');
     const pr = pull(inputs.prNumber, call, context.current);
@@ -50,14 +50,21 @@ export async function preparePublication(context, inputs, sdk, { call = api, che
             const receipt = { ...completion.receipt, originalPr: { ...completion.receipt.originalPr,
                 base: { ...completion.receipt.originalPr.base, sha: context.current } } };
             const refreshed = await preparePublication(context, { ...inputs, expectedHeadSha: receipt.headSha }, sdk,
-                { call: reviewedRequestCall(receipt, call), checkCall: reviewedRequestCall(receipt, checkCall), readGit });
+                { call: reviewedRequestCall(receipt, call), checkCall: reviewedRequestCall(receipt, checkCall), readGit, fetch });
+            if (refreshed.pending) return { ...refreshed, selected: { pr } };
             return { ...refreshed, previousHead: pr.head.sha };
         }
         const frozen = { ...restoreReview(sdk, stateReader(sdk, context.current, checkCall), completion.receipt), completion };
         currentAdmission(pr.number, sdk, context, frozen, call, readGit);
         return { selected: { pr }, replayed: true, receipt: completion.receipt };
     }
-    const version = await versionContext(pr.number, sdk, context.current, call, readGit, { checkCall });
+    let version;
+    try { version = await versionContext(pr.number, sdk, context.current, call, readGit, { checkCall, fetch }); }
+    catch (error) {
+        if (error.message !== 'CANDIDATE_ARCHIVE_PENDING') throw error;
+        console.log('PR #' + pr.number + ': ' + error.message);
+        return { selected: { pr }, pending: error.message };
+    }
     if (!version) return { selected: { pr }, pending: 'REVIEW_OPERATION_REQUIRED' };
     if (context.automatic && !automaticRequestEligible(version.checked)) return { selected: { pr }, pending: 'STATUS_MANUAL_REVIEW_REQUIRED' };
     const state = version.checked.operation === 'RENEWAL' ? stateReader(sdk, pr.head.sha, checkCall, pr.head.repo.full_name)
@@ -256,12 +263,7 @@ main(import.meta.url, async () => {
             reportExecution(result, context);
             return;
         }
-        let prepared;
-        try { prepared = await preparePublication(context, inputs, sdk); }
-        catch (error) {
-            if (error.message !== 'CANDIDATE_ARCHIVE_PENDING') throw error;
-            prepared = { pending: error.message, selected: { pr: pull(inputs.prNumber) } };
-        }
+        const prepared = await preparePublication(context, inputs, sdk);
         if (mode === 'prepare' && !prepared.pending && id(prepared.selected.pr.head.repo.id) !== policy.repositoryId
             && !prepared.replayed && process.env.HAS_REVIEW_BRANCH_SSH_KEY !== 'true') prepared.pending = 'REVIEW_BRANCH_SSH_KEY_REQUIRED';
         if (prepared.pending) {

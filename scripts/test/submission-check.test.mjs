@@ -11,7 +11,8 @@ import { signingTool, exportKey, signOperation } from '../submission-signing.mjs
 import { validateChanges, versionAvailable } from '../submission-check.mjs';
 import { root, hash } from '../sdk.mjs';
 import { checkPull } from '../submission-pr.mjs';
-import { policy } from '../github.mjs';
+import { preparePublication } from '../community-publication.mjs';
+import { policy, prefix } from '../github.mjs';
 import { openProject, projectIdentity } from '../submission-state.mjs';
 import { saveSession, savePrepared, sessionLocator } from '../submission-session.mjs';
 import { runWizard } from './local-sdk.mjs';
@@ -139,6 +140,23 @@ test('独立投稿检查重新验证包与源码；身份冲突、版本占用�
         return input.call(endpoint);
     });
     assert.equal((await checkPull(17, sdk, native, input.fetch)).validation, 'STATIC_VALIDATED');
+    pull.maintainer_can_modify = true;
+    const publicationContext = { automatic: true, current: base };
+    const inputs = { prNumber: 17, expectedHeadSha: pull.head.sha };
+    for (const forbidden of [false, true]) {
+        const call = (endpoint, options) => {
+            if (endpoint !== prefix + '/releases?per_page=100') return native(endpoint, options);
+            if (forbidden) throw Object.assign(new Error('Forbidden'), { status: 403 });
+            return [[]];
+        };
+        const operation = preparePublication(publicationContext, inputs, sdk, { call, checkCall: call, fetch: input.fetch });
+        if (forbidden) await assert.rejects(operation, /CANDIDATE_ARCHIVE_READ_FORBIDDEN/u);
+        else {
+            const result = await operation;
+            assert.equal(result.pending, 'CANDIDATE_ARCHIVE_PENDING');
+            assert.equal(result.selected.pr.head.sha, pull.head.sha);
+        }
+    }
     files.push({ filename: 'scripts/candidate.mjs', status: 'added', sha: 'd'.repeat(40) }); pull.changed_files++;
     await assert.rejects(checkPull(17, sdk, native, input.fetch), /UNEXPECTED_SUBMISSION_FILE/u);
     files.pop(); pull.changed_files--;
