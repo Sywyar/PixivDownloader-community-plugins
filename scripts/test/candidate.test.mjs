@@ -9,7 +9,7 @@ import { root, hash, evidence } from '../sdk.mjs';
 import { policy, prefix } from '../github.mjs';
 import { buildPath, writeCandidate, candidateIdentity } from '../candidate.mjs';
 import { verifyBuildRun } from '../candidate-run.mjs';
-import { downloadCandidate, downloadGithubBinary, uploadGithubBinary, unpackCandidate } from '../candidate-transfer.mjs';
+import { downloadCandidate, downloadGithubBinary, uploadCandidate, uploadGithubBinary, unpackCandidate } from '../candidate-transfer.mjs';
 import { archiveCandidate } from '../archive.mjs';
 import { archiveCertificate, storeArchiveProof, verifyArchiveProof } from '../archive-proof.mjs';
 import { readArchivedCandidate } from '../archive-read.mjs';
@@ -72,6 +72,18 @@ test('候选下载按 API 选择媒体类型，并保留字节校验和拒绝覆
         uploads++; throw Object.assign(new Error('HTTP 503'), { stderr: 'gh: unavailable (HTTP 503)' });
     }), /GITHUB_REQUEST_FAILED/u);
     assert.equal(uploads, 2);
+    for (const name of [`content-${'a'.repeat(64)}.md`, `market-${'b'.repeat(64)}.png`]) {
+        const result = uploadCandidate('123', sourceFile, name, (command, args) => {
+            assert.equal(command, 'gh');
+            assert.deepEqual(args, ['api', '--hostname', 'github.com', '--method', 'POST', '-H', 'Content-Type: application/octet-stream',
+                `https://uploads.github.com/${prefix}/releases/123/assets?name=${name}`, '--input', sourceFile]);
+            return JSON.stringify({ id: 456, name });
+        });
+        assert.deepEqual(result, { id: 456, name });
+    }
+    for (const name of ['content-missing-digest.md', `content-${'c'.repeat(64)}.exe`, `../market-${'d'.repeat(64)}.png`]) {
+        assert.throws(() => uploadCandidate('123', sourceFile, name, () => assert.fail('invalid asset uploaded')), /CANDIDATE_UPLOAD_INVALID/u);
+    }
 });
 
 test('真实交接 ZIP 保留精确字节；Draft 归档重复和中断恢复不覆盖资产', async () => {

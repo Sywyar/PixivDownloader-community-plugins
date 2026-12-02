@@ -42,8 +42,8 @@
     },
     {
       "path": "scripts/candidate-transfer.mjs",
-      "size": 4373,
-      "sha256": "94b8fa73e311c69c0a6a721bdc9bd46865bb3307fcbb80e1aea43c222860f520"
+      "size": 4492,
+      "sha256": "2ab71f56499d071bbbabfdedcace99a7c6692ea8da7300c10696000002c76034"
     },
     {
       "path": "scripts/candidate.mjs",
