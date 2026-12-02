@@ -54,6 +54,10 @@ test('各类请求按自身字段展示，证明缺席与验签成功有别且�
         assert(body.includes(operation));
         assert(body.includes('/blob/' + head + '/' + value.requestPath));
         assert(body.includes(value.requestSha256));
+        if (request.source) {
+            const { repository, commit } = request.source;
+            assert(body.includes(`[${repository}](${repository}) @ [${commit}](${repository}/commit/${commit})`));
+        }
         if (value.pluginId) assert(body.includes(value.pluginId));
         if (request.payload?.explanation) assert.equal(body.split(request.payload.explanation).length - 1, 1);
         if (request.payload?.reasonCode) assert(body.includes(request.payload.reasonCode));
@@ -73,6 +77,20 @@ test('各类请求按自身字段展示，证明缺席与验签成功有别且�
         }
     }
     assert.equal(formatRequestInfo({ operation: 'maintenance' }, {}, pr), undefined);
+});
+
+test('源码链接拒绝非 GitHub 地址、路径穿越和无效提交哈希', () => {
+    const request = vector('submission'), value = checked('FIRST_RELEASE', request);
+    const { repository, commit } = request.source;
+    for (const invalid of ['https://example.com/example/source', repository + ')', repository + '\n', 'https://github.com/example/..']) {
+        request.source.repository = invalid;
+        assert.throws(() => formatRequestInfo(value, request, pr), /REQUEST_INFO_SOURCE_INVALID/u);
+    }
+    request.source.repository = repository;
+    for (const invalid of [commit + ')', commit + '\n']) {
+        request.source.commit = invalid;
+        assert.throws(() => formatRequestInfo(value, request, pr), /GITHUB_SHA_INVALID/u);
+    }
 });
 
 test('外部原因文字只展示一次，转义评论指令并保留超限列表的完整原文入口', () => {

@@ -53,7 +53,14 @@ function localizedRequestInfo(checked, request, pr, { approvals = [], ownerLogin
         add(['分类', 'Category'], option(market.category));
         add(['简介', 'Summary'], market.summary[locale] ?? market.summary[market.defaultLocale]);
         add(['安装包签名', 'Package signature'], proof(true, request.package.signature.keyId));
-        add(['源码', 'Source'], `${request.source.repository} @ ${request.source.commit}`);
+        const repository = request.source.repository;
+        const sourceMatch = /^https:\/\/github\.com\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/i.exec(repository);
+        if (!sourceMatch || sourceMatch[0] !== repository || sourceMatch[1].split('/').some(part => part === '.' || part === '..')) {
+            throw new Error('REQUEST_INFO_SOURCE_INVALID');
+        }
+        const commit = sha(request.source.commit);
+        if (commit.length !== 40) throw new Error('GITHUB_SHA_INVALID');
+        rows.push([language(['源码', 'Source']), `[${text(repository)}](${repository}) @ [${commit}](${repository}/commit/${commit})`, String]);
         add(['许可证', 'License'], request.license.expression);
         add(['执行模式', 'Execution mode'], checked.descriptor?.executionMode && option(checked.descriptor.executionMode));
     } else if (checked.operation === 'KEY_ROTATION') {
@@ -88,8 +95,8 @@ function localizedRequestInfo(checked, request, pr, { approvals = [], ownerLogin
     let body = `### ${language(['请求信息', 'Request information'])}\n\n| ${language(['字段', 'Field'])} | ${language(['内容', 'Value'])} |\n| --- | --- |\n`;
     const extra = checked.operation === 'DECLARE_KEY_COMPROMISE' ? p.keys.map(key =>
         [language(['泄露密钥', 'Compromised key']), `keyId: ${key.keyId}\nSHA-256: ${key.fingerprint}`]) : [];
-    for (const [label, value] of [...rows, ...extra]) {
-        const row = `| ${text(label)} | ${text(value)} |\n`;
+    for (const [label, value, format = text] of [...rows, ...extra]) {
+        const row = `| ${text(label)} | ${format(value)} |\n`;
         // 两种语言通过同一个 Actions 环境变量传递，共用原展示预算并计入 JSON 转义。
         const header = `${requestInfoMarkers[locale]}\nHead: ${pr.head.sha}\n\n`;
         if (Buffer.byteLength(JSON.stringify(header + body + row + note + reference + overflow), 'utf8') > COMMENT_BYTES / 2) {
