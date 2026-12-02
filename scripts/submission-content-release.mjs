@@ -13,8 +13,8 @@ import { retryStep } from './submission-retry.mjs';
 // 投稿前的内容暂存与固定两附件的源码候选分离；社区审核仍复制并核验全部原字节。
 export function contentRelease(context, submission, files = new Map(), options = {}) {
     const { sdk, call = github } = context;
-    const transfer = options.transfer ?? downloadGithubBinary, upload = options.upload ?? uploadGithubBinary;
-    const publicDownload = options.download ?? download;
+    const transfer = options.transfer ?? context.transport?.binary ?? downloadGithubBinary, upload = options.upload ?? uploadGithubBinary;
+    const publicDownload = options.download ?? context.transport?.download ?? download;
     if (!submission.content) return { actions: [], beforeWrite: async () => {}, fetch: publicDownload };
     const expected = sdk.invoke({ command: 'content', value: submission.content, locale: submission.market.defaultLocale });
     const repository = new URL(submission.source.repository).pathname.slice(1);

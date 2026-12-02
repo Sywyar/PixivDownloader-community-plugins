@@ -7,13 +7,17 @@ import { download } from './download.mjs';
 
 export const contentTag = (pluginId, version) => `market-content-${pluginId}-${version}`;
 
-export async function contentFields(context, sourceRoot, source, market, facts, projectDir) {
+export async function contentFields(context, sourceRoot, source, market, facts, projectDir, previousContent) {
     const { sdk, ui } = context;
     const limits = sdk.invoke({ command: 'content-limits' });
     const files = new Map();
     const content = {};
     const locale = market.defaultLocale;
     const baseUrl = `${source.repository}/releases/download/${encodeURIComponent(contentTag(facts.pluginId, facts.version))}/`;
+    const sourceBase = `${source.repository}/blob/${source.commit}/`;
+    const previous = Object.fromEntries(Object.entries(previousContent ?? {}).map(([purpose, documents]) =>
+        [purpose, Object.fromEntries(Object.entries(documents ?? {}).filter(([, document]) =>
+            !document.sourceUrl || document.sourceUrl.startsWith(sourceBase)))]));
     const asset = (bytes, mediaType, pending) => {
         const extension = { 'text/markdown': 'md', 'text/html': 'html', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[mediaType];
         if (!extension) throw new Error('SCHEMA_INVALID');
@@ -73,9 +77,16 @@ export async function contentFields(context, sourceRoot, source, market, facts, 
             const candidates = (purpose === 'releaseNotes' ? ['CHANGELOG.md'] : ['README.md', 'README.html', 'README.htm'])
                 .flatMap(name => [...new Set([path.posix.join(projectDir, name), name])])
                 .filter(relative => fs.existsSync(path.join(sourceRoot, relative)));
+            const choices = purpose === 'readme' ? ['contentNone', 'contentRepository', 'contentLocal', 'contentManual']
+                : ['contentRepository', 'contentLocal', 'contentManual', 'contentNone'];
+            if (previous?.[purpose]?.[locale]) choices.unshift('keepContent');
             const choice = await ui.select(purpose === 'readme' ? 'readmeSource' : 'changelogSource',
-                purpose === 'readme' ? ['contentNone', 'contentRepository', 'contentLocal', 'contentManual']
-                    : ['contentRepository', 'contentLocal', 'contentManual', 'contentNone'], key => ui.text(key));
+                choices, key => ui.text(key));
+            if (choice === 'keepContent') {
+                content[purpose] = previous[purpose];
+                if (purpose === 'releaseNotes' && previous.changelog?.[locale]) content.changelog = previous.changelog;
+                break;
+            }
             if (choice === 'contentNone') break;
             let input;
             try {
@@ -109,10 +120,10 @@ export async function contentFields(context, sourceRoot, source, market, facts, 
                 }
                 const document = await freeze(input, purpose);
                 if (!document) continue;
-                content[purpose] = { [locale]: document };
+                content[purpose] = { ...previous?.[purpose], [locale]: document };
                 if (purpose === 'releaseNotes' && choice !== 'contentManual' && await ui.confirm('contentFullChangelog', { path: original.sourcePath })) {
                     const full = await freeze(original, 'changelog');
-                    if (full) content.changelog = { [locale]: full };
+                    if (full) content.changelog = { ...previous?.changelog, [locale]: full };
                 }
                 break;
             } catch (error) {
@@ -121,7 +132,19 @@ export async function contentFields(context, sourceRoot, source, market, facts, 
             }
         }
     }
+    if (!content.changelog && previous?.changelog?.[locale] && await ui.confirm('keepFullChangelog', previous.changelog[locale].asset)) {
+        content.changelog = previous.changelog;
+    }
     if (!Object.keys(content).length) return { files: new Map() };
     const expected = sdk.invoke({ command: 'content', value: content, locale });
-    return { content, files: new Map(Object.keys(expected).map(name => [name, files.get(name)])) };
+    for (const [name, asset] of Object.entries(expected)) {
+        if (files.has(name)) continue;
+        if (asset.url !== baseUrl + name || !name.startsWith('content-' + asset.sha256 + '.')) throw new Error('CONTENT_ASSET_CHANGED');
+        const file = path.join(sdk.workspace, randomUUID() + '.content');
+        await (context.transport?.download ?? download)(asset.url, file, asset.size, asset);
+        const bytes = readFile(file, asset.size);
+        if (bytes.length !== asset.size || hash(bytes) !== asset.sha256) throw new Error('CONTENT_ASSET_CHANGED');
+        files.set(name, bytes);
+    }
+    return { content, files };
 }

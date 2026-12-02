@@ -7,6 +7,8 @@ import { hash } from './sdk.mjs';
 import { git } from './project.mjs';
 import { github, checkedRepository, unchanged, paged, repositoryTree, readBlob } from './submission-github.mjs';
 import { checkEmergency } from './emergency-request.mjs';
+import { metadataChanges } from './submission-presentation.mjs';
+import { checkRevisionTarget, readRevision, recoverRevision, revisionPublisher, revisionDelta, pushRevision } from './submission-revision.mjs';
 import { retryStep } from './submission-retry.mjs';
 
 function verifyPreparedFiles(snapshot, pull, files, changes, call, sdk) {
@@ -102,8 +104,8 @@ export async function submitPreview(options) {
     return submitOnce(options);
 }
 
-async function submitOnce({ sdk, snapshot, commitBase = snapshot.base, changes, result, title, confirm, recheck,
-    actions = [], beforeWrite, write = work => work(), retry,
+async function submitOnce({ sdk, state, snapshot, commitBase = snapshot.base, changes, result, title, confirm, recheck,
+    revision, pushedHead, rememberHead, actions = [], beforeWrite, write = work => work(), retry,
     call = github, readGit = git, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
     // 每个写入步骤自行回读结果后才可重试；已完成的步骤不重放。
     const step = (key, work) => retryStep(key, () => { unchanged(snapshot, call); return work(); }, { retry, wait });
@@ -112,23 +114,44 @@ async function submitOnce({ sdk, snapshot, commitBase = snapshot.base, changes, 
         const comparison = call(`repos/${policy.repository}/compare/${sha(commitBase)}...${snapshot.base}`);
         if (comparison.status !== 'ahead' || comparison.merge_base_commit?.sha !== commitBase) throw new Error('SUBMISSION_BASE_DIVERGED');
     }
-    const fork = forkTarget(snapshot, call);
+    const previous = revision && (pushedHead ? await recoverRevision(snapshot, revision, sdk, call, pushedHead, wait)
+        : readRevision(snapshot, revision, sdk, call));
+    if (previous && (!['FIRST_RELEASE', 'UPDATE'].includes(result.operation) || result.submissionPath !== revision.file
+        || result.owner.publisherId !== revision.publisherId || result.owner.accountId !== revision.file.split('/')[1])) {
+        throw new Error('REVISION_TARGET_CHANGED');
+    }
+    if (previous && !isDeepStrictEqual(changes.get(previous.publisherFile), previous.changes.get(previous.publisherFile))) {
+        if (changes.has(previous.publisherFile) || !state?.tree.has(previous.publisherFile)
+            || revisionPublisher(state, previous, sdk).sha256 !== result.publisherSha256) throw new Error('REVISION_TARGET_CHANGED');
+    }
+    const fork = previous ? { name: previous.name, id: revision.repositoryId, create: false } : forkTarget(snapshot, call);
     // 请求字节与原始父提交共同定位已推送分支；主线推进不能制造第二个投稿。
     const preview = writePreview({ ...snapshot, base: commitBase }, changes, result, fork, title);
     if (commitBase !== snapshot.base) preview.validatedBase = snapshot.base;
-    preview.branch = submissionBranch(snapshot, preview.branch, call);
+    if (revision) {
+        preview.revision = { ...revision, url: previous.pull.html_url };
+        preview.fields = metadataChanges(previous.submission, result.submission);
+        preview.delta = revisionDelta(previous.changes, changes);
+        if (!preview.delta.length) return { number: revision.number, url: previous.pull.html_url, head: previous.pull.head.sha, reused: true };
+        if (previous.pull.head.sha !== revision.head) throw new Error('REVISION_TARGET_CHANGED');
+        preview.branch = revision.branch;
+        preview.actions = ['CREATE_COMMIT', 'PUSH_REVISION'];
+        delete preview.body;
+    } else preview.branch = submissionBranch(snapshot, preview.branch, call);
     preview.actions.unshift(...actions);
     if (!await confirm(preview)) return { cancelled: true };
     await step('rechecking', recheck);
     return write(async () => {
     unchanged(snapshot, call);
-    if (!isDeepStrictEqual(forkTarget(snapshot, call), fork)) throw new Error('FORK_CHANGED');
+    if (revision) checkRevisionTarget(snapshot, revision, call);
+    else if (!isDeepStrictEqual(forkTarget(snapshot, call), fork)) throw new Error('FORK_CHANGED');
     for (const file of preview.files) {
         const bytes = changes.get(file.path);
         if (!bytes || bytes.length !== file.size || hash(bytes) !== file.sha256) throw new Error('PREVIEW_CHANGED');
     }
     if (changes.size !== preview.files.length) throw new Error('PREVIEW_CHANGED');
     if (beforeWrite) await step('publishingCandidate', beforeWrite);
+    if (revision) return pushRevision({ snapshot, revision, previous: previous.changes, changes, preview, sdk, call, step, rememberHead, readGit, wait });
     unchanged(snapshot, call);
     if (!isDeepStrictEqual(forkTarget(snapshot, call), fork)) throw new Error('FORK_CHANGED');
     if (fork.create) {

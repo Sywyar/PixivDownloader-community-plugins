@@ -7,6 +7,7 @@ export function optionText(value, text) {
 }
 
 const labels = {
+    file: 'pathLabel', number: 'prNumber',
     purpose: 'contentPurpose', locale: 'locale', format: 'contentFormat', asset: 'contentAttachment',
     resources: 'contentImages', sourcePath: 'contentSourcePath', mediaType: 'contentMediaType',
     content: 'contentDocuments', kind: 'linkPurpose', label: 'linkLabel', links: 'links',
@@ -54,7 +55,8 @@ export function previewMetadata(preview) {
         owner: preview.result.owner, fingerprint: preview.result.publisherKeyFingerprint,
         riskDeclaration: preview.result.descriptor } : { result: preview.result }),
         ...(preview.result?.sourceRelease ? { candidate: preview.result.sourceRelease } : {}),
-        ...(preview.result?.changes?.length ? { changes: preview.result.changes } : {}),
+        ...(preview.revision ? { revision: preview.revision, revisedFiles: preview.delta, revisedFields: preview.fields }
+            : preview.result?.changes?.length ? { changes: preview.result.changes } : {}),
         files: preview.files?.map(({ path, size, sha256 }) => ({ path, size, sha256 })) };
 }
 

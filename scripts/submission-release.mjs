@@ -15,6 +15,8 @@ import { saveSession } from './submission-session.mjs';
 import { hash } from './sdk.mjs';
 import { keyLabel } from './submission-emergency.mjs';
 import { contentFields } from './submission-content.mjs';
+import { revisionTarget, readRevision, revisionPublisher } from './submission-revision.mjs';
+import { unavailable } from './submission-navigation.mjs';
 import { contentRelease } from './submission-content-release.mjs';
 
 export async function signingKey(context, registeredKeys = [], { rotation = false } = {}) {
@@ -84,12 +86,12 @@ export async function signingKey(context, registeredKeys = [], { rotation = fals
     return { key, fingerprint, privateFile };
 }
 
-export async function publisherOwner(context, binding, { ownerLabel = 'owner', publisherLabel = 'publisher' } = {}) {
+export async function publisherOwner(context, knownOwner, { ownerLabel = 'owner', publisherLabel = 'publisher' } = {}) {
     const { ui, state, snapshot, call = github } = context;
-    if (binding) {
-        if (!eligible(binding.value.owner, snapshot.actor, call)) throw new Error('BINDING_CONFLICT');
-        if (binding.value.owner.accountType === 'Organization' && !await ui.confirm('representation', binding.value.owner)) throw new Error('CANCELLED');
-        return binding.value.owner;
+    if (knownOwner) {
+        if (!eligible(knownOwner, snapshot.actor, call)) throw new Error('BINDING_CONFLICT');
+        if (knownOwner.accountType === 'Organization' && !await ui.confirm('representation', knownOwner)) throw new Error('CANCELLED');
+        return knownOwner;
     }
     const choice = await ui.select(ownerLabel, ['personal', 'organization'], value => ui.text(value));
     let account = { id: snapshot.actor.id, type: 'User', login: snapshot.actor.login };
@@ -110,6 +112,12 @@ export async function publisherOwner(context, binding, { ownerLabel = 'owner', p
     return owner;
 }
 
+export async function chooseRevision(ui, pending) {
+    ui.say('pendingVersionFound', { url: pending.url, head: pending.head });
+    return await ui.select('pendingAction', ['viewPending', 'revise'], key => ui.text(key), undefined,
+        { identity: pending.revision }) === 'revise';
+}
+
 export async function prepareRelease(context, selection, profileId) {
     const { sdk, ui, sign, state, snapshot, projectRoot, call = github } = context;
     const source = sourceFacts(projectRoot);
@@ -121,24 +129,41 @@ export async function prepareRelease(context, selection, profileId) {
     if (original) return { original };
     const binding = state.read(bindingPath(facts.pluginId), 'BINDING');
     if (binding && !eligible(binding.value.owner, snapshot.actor, call)) throw new Error('PLUGIN_ID_ALREADY_BOUND');
-    const pending = pendingVersion(context, facts, source, binding);
-    if (pending) return { original: { value: pending } };
+    const pending = pendingVersion(context, facts, binding);
+    if (context.expectedRevision && !isDeepStrictEqual(context.expectedRevision, pending?.revision)) throw new Error('REVISION_TARGET_CHANGED');
+    if (!pending && context.operation === 'revise') unavailable(ui, 'NO_REVISION_FOUND');
+    if (pending && !context.replacingPrepared && context.operation !== 'revise' && !await chooseRevision(ui, pending)) {
+        return { original: { value: pending } };
+    }
+    const revision = pending?.revision;
+    const priorRequest = revision && readRevision(snapshot, revision, sdk, call);
+    if (revision) {
+        context.expectedRevision = revision;
+        if (!context.replacingPrepared) saveSession(context, { expectedRevision: revision });
+    }
     const prior = state.published(facts.pluginId)[0];
-    const previous = prior ? sdk.document('SUBMISSION', state.reference(prior.value.submissionRef), prior.value.submissionRef.path).value : null;
+    const previous = priorRequest?.submission ?? (prior ? sdk.document('SUBMISSION', state.reference(prior.value.submissionRef), prior.value.submissionRef.path).value : null);
     const license = await licenseFields(sdk, ui, projectRoot, selection.projectDir, previous?.license ?? context.store?.record.license);
     if (!license) return null;
     if (!await ui.confirm('risk', facts.descriptor)) { ui.say('rebuildPackage'); return null; }
-    const owner = await publisherOwner(context, binding);
+    const pendingPublisher = priorRequest?.changes.get(priorRequest.publisherFile);
+    const publisherRecord = priorRequest && revisionPublisher(state, priorRequest, sdk);
+    const owner = await publisherOwner(context, publisherRecord ? {
+        accountId: publisherRecord.value.githubAccount.id, accountType: publisherRecord.value.githubAccount.type,
+        publisherId: revision.publisherId } : binding?.value.owner);
     context.bindPublisher?.(owner);
     const publisherFile = publisherPath(owner);
     const existing = state.read(publisherFile, 'PUBLISHER');
-    const selectedKey = await signingKey(context, existing?.value.signingKeys ?? []);
-    if (existing && (selectedKey.key.keyId !== activeKey(existing.value).keyId
-        || selectedKey.key.publicKeySpkiBase64 !== activeKey(existing.value).publicKeySpkiBase64)) {
+    const registered = publisherRecord ?? existing;
+    const selectedKey = await signingKey(context, registered?.value.signingKeys ?? []);
+    const active = registered && activeKey(registered.value);
+    if (active && (selectedKey.key.keyId !== active.keyId || selectedKey.key.publicKeySpkiBase64 !== active.publicKeySpkiBase64)) {
+        if (revision) throw new Error('REVISION_KEY_REQUIRED');
         return { rotation: { owner, existing, selectedKey } };
     }
     const changes = new Map();
-    if (!existing) {
+    if (!existing && pendingPublisher) changes.set(publisherFile, pendingPublisher);
+    else if (!existing) {
         const account = owner.accountType === 'User' ? snapshot.actor : call(`organizations/${owner.accountId}`);
         const publisher = { schemaVersion: 1, publisherId: owner.publisherId, displayName: await ui.ask('display', account.login,
             value => sdk.invoke({ command: 'field', field: 'display', value })),
@@ -150,11 +175,12 @@ export async function prepareRelease(context, selection, profileId) {
     sign('artifact', '--artifact', artifact, '--plugin-id', facts.pluginId, '--version', facts.version,
         '--key-id', selectedKey.key.keyId, '--private-key', selectedKey.privateFile, '--out', signatureFile);
     const fixedSource = { repository: source.repository, commit: source.commit,
-        previousReviewedCommit: state.published(facts.pluginId)[0]?.value.sourceCommit ?? null };
+        previousReviewedCommit: prior?.value.sourceCommit ?? null };
     const archiveFile = path.join(sdk.workspace, crypto.randomUUID() + '.zip');
-    const archive = await ui.task('downloadingSource', () => download(sourceLocation(fixedSource).url, archiveFile, sdk.invoke({ command: 'limits' }).maxArchiveBytes));
+    const archive = await ui.task('downloadingSource', () => (context.transport?.download ?? download)(sourceLocation(fixedSource).url, archiveFile, sdk.invoke({ command: 'limits' }).maxArchiveBytes));
     fixedSource.archive = { url: archive.url, size: archive.size, sha256: archive.sha256 };
     const market = await marketFields(sdk, ui, owner, facts, changes, previous?.market ?? context.store?.record.market, file => {
+        if (priorRequest?.changes.has(file)) return priorRequest.changes.get(file);
         if (state.tree.has(file)) return state.raw(file);
         const old = context.store?.record.marketAssets?.[file];
         const cached = old && context.store.cached(old.sha256, old.size);
@@ -168,7 +194,8 @@ export async function prepareRelease(context, selection, profileId) {
             mediaType: metadata.mediaType, size: metadata.size, sha256: metadata.sha256 };
     }
     const fixedRoot = sdk.invoke({ command: 'source', file: archiveFile, projectDir: buildProfile.projectDir }).sourceRoot;
-    const selectedContent = await contentFields(context, fixedRoot, fixedSource, market, facts, buildProfile.projectDir);
+    const selectedContent = await contentFields(context, fixedRoot, fixedSource, market, facts, buildProfile.projectDir,
+        priorRequest?.submission.content);
     const marketAssets = {};
     for (const [file, bytes] of changes) if (file.startsWith('assets/')) {
         const sha256 = (await import('./sdk.mjs')).hash(bytes);
@@ -181,16 +208,20 @@ export async function prepareRelease(context, selection, profileId) {
         package: { url: packageUrl, expectedSize: facts.size, sha256: facts.sha256, signature: JSON.parse(readFile(signatureFile, 16 * 1024).toString('utf8')) }, market,
         ...(selectedContent.content ? { content: selectedContent.content } : {}) };
     const contents = contentRelease(context, submission, selectedContent.files);
-    changes.set(`submissions/${owner.accountId}/${facts.pluginId}/${facts.version}.json`, Buffer.from(JSON.stringify(submission, null, 2) + '\n'));
+    const requestFile = `submissions/${owner.accountId}/${facts.pluginId}/${facts.version}.json`;
+    changes.set(requestFile, priorRequest && isDeepStrictEqual(priorRequest.submission, submission)
+        ? priorRequest.changes.get(requestFile) : Buffer.from(JSON.stringify(submission, null, 2) + '\n'));
     const recheck = async () => {
         if (!isDeepStrictEqual(sourceFacts(projectRoot), source)) throw new Error('SOURCE_CHANGED');
         const local = sdk.invoke({ command: 'inspect', file: artifact });
         if (local.sha256 !== facts.sha256 || local.size !== facts.size) throw new Error('LOCAL_ARTIFACT_CHANGED');
-        if (pendingVersion(context, facts, source, binding)) throw new Error('VERSION_SUBMISSION_CONFLICT');
+        if (!isDeepStrictEqual(pendingVersion(context, facts, binding)?.revision, revision)) {
+            throw new Error(revision ? 'REVISION_TARGET_CHANGED' : 'VERSION_SUBMISSION_CONFLICT');
+        }
         await candidate.recheck();
     };
     const contentUrls = new Set(Object.values(selectedContent.content ? sdk.invoke({ command: 'content', value: selectedContent.content, locale: market.defaultLocale }) : {}).map(asset => asset.url));
-    return { changes, recheck, beforeWrite: async () => { await candidate.beforeWrite(); await contents.beforeWrite(); },
+    return { changes, revision, recheck, beforeWrite: async () => { await candidate.beforeWrite(); await contents.beforeWrite(); },
         fetch: (url, ...args) => contentUrls.has(url) ? contents.fetch(url, ...args) : candidate.fetch(url, ...args),
         contentFiles: selectedContent.files, actions: [...candidate.actions, ...contents.actions],
         sourceRelease: candidate.sourceRelease, previousMarket: previous?.market, submission,
@@ -198,7 +229,7 @@ export async function prepareRelease(context, selection, profileId) {
 }
 
 // 查重只阻止重复投稿，不能授予插件所有权；最终静态检查和受保护 Gate 仍重新验证身份。
-export function pendingVersion(context, facts, source, binding) {
+export function pendingVersion(context, facts, binding) {
     const { call = github, sdk, snapshot } = context;
     const matches = [];
     for (const pull of paged(`repos/${policy.repository}/pulls?state=open`, call)) {
@@ -222,8 +253,8 @@ export function pendingVersion(context, facts, source, binding) {
                     accountType: publisher.value.githubAccount.type }, snapshot.actor, call)) throw new Error('PLUGIN_ID_SUBMISSION_CONFLICT');
             }
             if (value.version !== facts.version) continue;
-            if (id(pull.user.id) !== snapshot.actor.id || value.package.sha256 !== facts.sha256 || value.source.commit !== source.commit) throw new Error('VERSION_SUBMISSION_CONFLICT');
-            matches.push({ url: pull.html_url, head: pull.head.sha, pluginId: facts.pluginId, version: facts.version,
+            if (id(pull.user.id) !== snapshot.actor.id) throw new Error('VERSION_SUBMISSION_CONFLICT');
+            matches.push({ revision: revisionTarget(pull, file.filename, value.publisherId), url: pull.html_url, head: pull.head.sha, pluginId: facts.pluginId, version: facts.version,
                 reused: true, draft: Boolean(pull.draft), changes });
         }
     }

@@ -26,7 +26,7 @@ export function navigation(ui, getStore = () => null, { history = [], onChange =
             counts.set(key, count + 1);
             const field = `${key}:${count}`;
             const textInput = method === 'ask' || method === 'multiline';
-            const options = textInput ? args[2] ?? {} : {};
+            const options = (textInput ? args[2] : method === 'select' ? args[3] : undefined) ?? {};
             const store = getStore();
             const scope = ['operation', 'project', 'profile', 'candidate'].includes(key) ? null : store?.folder ?? null;
             const signature = [method, key, textInput || method === 'confirm' && freshConfirmation.has(key)
@@ -56,7 +56,7 @@ export function navigation(ui, getStore = () => null, { history = [], onChange =
             answers[index] = { field, scope, signature: structuredClone(signature), value: structuredClone(method === 'select' ? selectionIdentity(value) : value) };
             if (!['confirm', 'password'].includes(method) && options.remember !== false) store?.remember(field, value);
             if (key !== 'preview') onChange(answers.slice(0, Math.max(cursor, replay)).map(answer => answer?.signature[0] === 'confirm' && freshConfirmation.has(answer.signature[1])
-                ? { ...answer, value: undefined } : answer));
+                ? { ...answer, value: undefined } : answer), key);
             return value;
         };
     }

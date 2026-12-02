@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { pendingVersion } from '../submission-release.mjs';
 import { policy } from '../github.mjs';
 
-test('开放投稿按全局 ID 查重，组织成员可恢复自己的原 PR，同版本异包和重复 PR 拒绝', () => {
+test('开放投稿按全局 ID 查重，组织成员可恢复自己的原 PR，同版本异包可修订，重复 PR 拒绝', () => {
     const facts = { pluginId: 'example', version: '4.5.6', sha256: 'a'.repeat(64) };
     const source = { commit: 'b'.repeat(40) };
     let accountId = '303'; let accountType = 'Organization'; let digest = facts.sha256; let actor = '101'; let count = 1;
@@ -20,7 +20,7 @@ test('开放投稿按全局 ID 查重，组织成员可恢复自己的原 PR，�
     });
     const call = endpoint => {
         if (endpoint.includes('/pulls?')) return [Array.from({ length: count }, (_, i) => ({ id: i + 1, number: i + 1,
-            user: { id: actor }, base: { repo: { id: policy.repositoryId } }, head: { sha: source.commit, repo: { full_name: 'actor/fork' } },
+            user: { id: actor }, base: { repo: { id: policy.repositoryId } }, head: { sha: source.commit, ref: 'community/first_release/' + 'a'.repeat(24), repo: { id: 808, full_name: 'actor/fork' } },
             html_url: `https://github.com/${policy.repository}/pull/${i + 1}` }))];
         if (endpoint.includes('/files?')) return [[{ filename: `submissions/${accountId}/example/4.5.6.json` }]];
         if (endpoint.includes('/git/trees/')) return { tree: records().map(r => ({ path: r.file, sha: r.sha, type: 'blob', mode: '100644', size: r.bytes.length })) };
@@ -34,11 +34,11 @@ test('开放投稿按全局 ID 查重，组织成员可恢复自己的原 PR，�
     };
     const context = { call, snapshot: { actor: { id: '101' } }, state: { read: () => null },
         sdk: { document: (_kind, bytes) => ({ value: JSON.parse(bytes.toString('utf8')) }) } };
-    const pending = pendingVersion(context, facts, source, null);
+    const pending = pendingVersion(context, facts, null);
     assert.equal(pending.reused, true);
     assert.deepEqual([...pending.changes.keys()], [`submissions/${accountId}/example/4.5.6.json`]);
-    digest = 'c'.repeat(64); assert.throws(() => pendingVersion(context, facts, source, null), /VERSION_SUBMISSION_CONFLICT/u);
-    digest = facts.sha256; count = 2; assert.throws(() => pendingVersion(context, facts, source, null), /VERSION_SUBMISSION_CONFLICT/u);
-    count = 1; actor = '202'; assert.throws(() => pendingVersion(context, facts, source, null), /VERSION_SUBMISSION_CONFLICT/u);
-    accountType = 'User'; accountId = '202'; assert.throws(() => pendingVersion(context, facts, source, null), /PLUGIN_ID_SUBMISSION_CONFLICT/u);
+    digest = 'c'.repeat(64); assert.deepEqual(pendingVersion(context, facts, null).revision, pending.revision);
+    digest = facts.sha256; count = 2; assert.throws(() => pendingVersion(context, facts, null), /VERSION_SUBMISSION_CONFLICT/u);
+    count = 1; actor = '202'; assert.throws(() => pendingVersion(context, facts, null), /VERSION_SUBMISSION_CONFLICT/u);
+    accountType = 'User'; accountId = '202'; assert.throws(() => pendingVersion(context, facts, null), /PLUGIN_ID_SUBMISSION_CONFLICT/u);
 });
