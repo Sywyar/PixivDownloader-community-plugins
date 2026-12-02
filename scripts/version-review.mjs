@@ -12,7 +12,7 @@ import { stateReader } from './submission-github.mjs';
 import { restoreReview } from './apply-context.mjs';
 import { candidateSlot } from './candidate.mjs';
 
-export async function versionContext(number, sdk, current, call = api, readGit, { appliedBase, checkCall, fetch } = {}) {
+export async function versionContext(number, sdk, current, call = api, readGit, { appliedBase, checkCall, fetch, onChecked } = {}) {
     const pr = pull(number, call);
     const operation = classify(pr, list(`${prefix}/pulls/${number}/files`, null, call));
     if (operation === 'maintenance') return null;
@@ -21,9 +21,14 @@ export async function versionContext(number, sdk, current, call = api, readGit, 
         return { ...restoreReview(sdk, stateReader(sdk, current, call), result.receipt), completion: result };
     }
     const checked = await checkPull(number, sdk, checkCall, fetch, { appliedBase });
+    onChecked?.(checked, pr);
+    return readVersionCandidate(checked, pr, sdk, current, call, readGit);
+}
+
+export async function readVersionCandidate(checked, pr, sdk, current, call = api, readGit) {
     if (!['FIRST_RELEASE', 'UPDATE'].includes(checked.operation)) return { checked };
     const releases = archivedCandidates(checked, call).filter(release => release.tag_name === candidateSlot(checked)
-        || release.tag_name.startsWith(`candidate/pr-${number}/${pr.head.sha}/`));
+        || release.tag_name.startsWith(`candidate/pr-${pr.number}/${pr.head.sha}/`));
     if (!releases.length) throw new Error('CANDIDATE_ARCHIVE_PENDING');
     const archived = await readArchivedCandidate(sdk, releases[0], current, { call, readGit });
     const candidate = archived.candidate;

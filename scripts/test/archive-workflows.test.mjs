@@ -64,7 +64,7 @@ public class WorkflowJson {
         'community-emergency.mjs notify': notify,
         'community-gate.mjs prepare': inspect,
         'community-gate.mjs publish': inspect,
-        'community-gate.mjs notify': notify,
+        'community-gate.mjs notify': { ...notify, checks: 'read' },
         'decisions.mjs': inspect,
         'community-publication.mjs preflight': inspect,
         'community-publication.mjs prepare': inspect,
@@ -140,6 +140,11 @@ public class WorkflowJson {
         }
     }
     assert.deepEqual(exercised, new Set(Object.keys(commands)));
+    for (const name of ['community-gate', 'community-status', 'community-review-complete', 'community-publication', 'community-emergency']) {
+        const workflow = read(name);
+        assert.deepEqual(workflow.jobs.notify?.concurrency ?? workflow.concurrency,
+            { group: 'community-publication', queue: 'max' }, name);
+    }
     const publication = read('community-publication').jobs.finalize.steps;
     const finish = publication.find(step => step.run === 'node scripts/community-publication.mjs finalize');
     const notification = publication.find(step => step.run === 'node scripts/community-publication.mjs finalize-notify');

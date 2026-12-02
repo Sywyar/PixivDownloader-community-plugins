@@ -18,10 +18,12 @@ export function verifyBuildRun(candidate, current, call = api, readGit = git) {
     const runId = id(candidate.runId), attempt = id(candidate.runAttempt);
     const run = call(`${prefix}/actions/runs/${runId}/attempts/${attempt}`);
     const workflow = call(`${prefix}/actions/workflows/${id(run.workflow_id)}`);
+    // GitHub reports the PR source repository as the run head repository for pull_request_target.
+    const headRepositoryId = run.event === 'pull_request_target' ? id(candidate.pr.headId) : policy.repositoryId;
     if (id(run.id) !== runId || run.run_attempt !== Number(attempt) || !['pull_request_target', 'workflow_dispatch'].includes(run.event)
         || run.event === 'workflow_dispatch' && (run.head_branch !== policy.defaultBranch || run.head_sha !== candidate.workflowSha)
         || run.status !== 'completed' || run.conclusion !== 'success' || run.path !== buildPath
-        || id(run.repository.id) !== policy.repositoryId || id(run.head_repository.id) !== policy.repositoryId
+        || id(run.repository.id) !== policy.repositoryId || id(run.head_repository.id) !== headRepositoryId
         || id(workflow.id) !== id(run.workflow_id) || workflow.path !== buildPath) throw new Error('BUILD_RUN_INVALID');
     const pr = pull(candidate.pr.number, call);
     if (pr.state !== 'open' || pr.head.sha !== candidate.pr.head || id(pr.head.repo.id) !== candidate.pr.headId) throw new Error('BUILD_PR_CHANGED');

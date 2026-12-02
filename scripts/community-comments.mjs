@@ -128,11 +128,19 @@ export function updateComment(number, marker, body, matches, call = api) {
     if (Buffer.byteLength(body, 'utf8') > COMMENT_BYTES) throw new Error('SUMMARY_PROJECTION_SIZE');
     const comments = list(`${prefix}/issues/${id(number)}/comments`, null, call).filter(comment =>
         comment.user?.type === 'Bot' && id(comment.user.id) === '41898282' && comment.body?.startsWith(marker));
-    if (comments.length > 1) throw new Error('SUMMARY_COMMENT_AMBIGUOUS');
     if (!matches()) return;
-    if (comments.length) {
-        if (comments[0].body !== body) call(`${prefix}/issues/comments/${id(comments[0].id)}`, { method: 'PATCH', body: { body } });
-    } else call(`${prefix}/issues/${id(number)}/comments`, { method: 'POST', body: { body } });
+    if (!comments.length) {
+        call(`${prefix}/issues/${id(number)}/comments`, { method: 'POST', body: { body } });
+        return;
+    }
+    const [primary, ...duplicates] = comments.sort((a, b) => BigInt(id(a.id)) < BigInt(id(b.id)) ? -1 : 1);
+    if (primary.body !== body) call(`${prefix}/issues/comments/${id(primary.id)}`, { method: 'PATCH', body: { body } });
+    for (const duplicate of duplicates) {
+        if (!matches()) return;
+        call(`${prefix}/issues/comments/${id(duplicate.id)}`, { method: 'PATCH', body: {
+            body: `This automated comment was superseded. [Current comment](https://github.com/${policy.repository}/pull/${id(number)}#issuecomment-${id(primary.id)}).`,
+        } });
+    }
 }
 
 export function notifyRequestInfo(projection, call = api) {

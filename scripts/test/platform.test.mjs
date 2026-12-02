@@ -113,6 +113,10 @@ function fixture() {
         if (route === prefix + '/actions/runs/71/artifacts') return [{ artifacts: structuredClone(state.artifacts), total_count: state.artifacts.length }];
         if (route === prefix + '/actions/artifacts/81/zip') return state.archive;
         if (route.startsWith(prefix + '/check-runs/')) return structuredClone(state.checks.get(route.split('/').at(-1)));
+        if (route.startsWith(prefix + '/commits/') && route.includes('/check-runs?check_name=')) {
+            const checks = [...state.checks.values()].filter(check => check.name === policy.requiredContexts[0]);
+            return [{ check_runs: checks, total_count: checks.length }];
+        }
         if (route === prefix + '/issues/7/labels') return [state.labels.map((name, i) => ({ id: 1000 + i, name }))];
         if (route === prefix + '/issues/7/comments') return [structuredClone(state.comments)];
         throw new Error('Unexpected read ' + route);
@@ -433,6 +437,26 @@ test('草稿不可读时准入失败，不能误报为候选仍在归档', async
     assert([...state.checks.values()].every(check => check.conclusion === 'failure'));
 });
 
+test('同一 PR head 的较旧 Gate 通知不能覆盖最新检查对应的摘要和标签', async () => {
+    const { state, call, context } = fixture();
+    const old = await publish(7, { ...context, failedArchive: { runId: '99', attempt: '2' } }, {}, call, call, undefined,
+        async () => { throw new Error('CANDIDATE_ARCHIVE_PENDING'); });
+    notify([old], call);
+    assert(state.comments[0].body.includes('No complete verified candidate'));
+    assert(state.comments[0].body.includes('/actions/runs/99/attempts/2'));
+    const latest = await publish(7, { ...context, run: { ...context.run, run_attempt: 2 } }, {}, call, call, undefined,
+        async () => { throw new Error('CANDIDATE_ARCHIVE_READ_FORBIDDEN'); });
+    state.checks.set('200', { ...state.checks.get(latest.checkId), id: 200, external_id: '71:2:8' });
+    notify([latest], call);
+    const writes = state.writes.length;
+    notify([old], call);
+    state.pr.draft = true;
+    notify([{ ...latest, summary: 'Stale after becoming a draft' }], call);
+    assert.equal(state.writes.length, writes);
+    assert(state.comments[0].body.includes('HTTP 401 or 403'));
+    assert(state.labels.includes('ci:blocked'));
+});
+
 test('原生撤销必须有真实账号与理由，评论和普通标签不改变审核', () => {
     const prepared = prepareSdk();
     const { state, call } = fixture();
@@ -457,7 +481,7 @@ test('版本审核绑定真实报告；误报、补扫、自审和撤销分别�
     submission.pluginId = 'sample';
     submission.source.commit = 'e'.repeat(40);
     const checked = { operation: 'FIRST_RELEASE', validation: 'STATIC_VALIDATED', pluginId: submission.pluginId, version: submission.version,
-        pr: { head, base: current, user: { id: policy.repositoryOwnerId } },
+        pr: { number: 7, head, headId: policy.repositoryId, base: current, user: { id: policy.repositoryOwnerId } },
         submissionSha256: 'd'.repeat(64), submission,
         package: { sha256: 'f'.repeat(64) }, descriptor: { riskDeclaration: { present: false, signals: [] } },
         bindingSha256: '1'.repeat(64), publisherSha256: '2'.repeat(64),
@@ -524,6 +548,26 @@ test('版本审核绑定真实报告；误报、补扫、自审和撤销分别�
     }
     assert(passed.labels.includes('scan:incomplete'));
     assert(passed.labels.includes('type:new-plugin'));
+    const queued = { number: 7, head, base: current, state: 'open', merged: false, checked, retryCandidate: true,
+        error: 'CANDIDATE_ARCHIVE_PENDING' };
+    let draftReads = 0;
+    const readDrafts = (endpoint, options) => {
+        if (endpoint === prefix + '/releases?per_page=100') {
+            draftReads++;
+            throw Object.assign(new Error('Forbidden'), { status: 403 });
+        }
+        return call(endpoint, options);
+    };
+    const unavailable = await publish(7, context, prepared, readDrafts, call, readGit,
+        (number, sdk, _current, api, read, options) => preparedVersion(number, context, sdk, [queued], api, read, options));
+    assert.equal(draftReads, 1);
+    assert.equal(unavailable.error, 'CANDIDATE_ARCHIVE_READ_FORBIDDEN');
+    assert.deepEqual(unavailable.requestInfo, passed.requestInfo);
+    assert.throws(() => notify([unavailable], (endpoint, options) => {
+        if (options?.method === 'POST' && options.body.body?.startsWith('<!-- community-review-summary -->')) throw new Error('SUMMARY_WRITE_FAILED');
+        return call(endpoint, options);
+    }), /SUMMARY_WRITE_FAILED/u);
+    assert.equal(state.comments.filter(comment => comment.body.startsWith('<!-- community-request-info')).length, 2);
     report.runAttempt = 2;
     const rescanned = evaluate(prepared, attachDecisions(refresh(), [values[0], manual, falsePositive]));
     assert.equal(rescanned.riskPassed, false);

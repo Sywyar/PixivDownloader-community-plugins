@@ -153,8 +153,14 @@ test('每个 PR 分别同步两种语言的唯一详情评论，保留状态和�
             { state: 'closed', merged: true }]) notifyRequestInfo({ ...projection, ...patch }, call);
         assert.equal(writes.length, 4);
         assert.deepEqual(assigned, operationLabels ?? []);
-        comments.push({ ...comments[2], id: 5 });
-        assert.throws(() => notifyRequestInfo(projection, call), /SUMMARY_COMMENT_AMBIGUOUS/);
+        comments.unshift({ ...comments[2], id: 5 });
+        notifyRequestInfo(projection, call);
+        assert.equal(comments.filter(comment => comment.user.type === 'Bot' && comment.body.startsWith(REQUEST_INFO_MARKER)).length, 1);
+        assert(comments.find(comment => comment.id === 3).body.endsWith('请求'));
+        assert(comments.find(comment => comment.id === 5).body.includes('/pull/7#issuecomment-3'));
+        const recoveredWrites = writes.length;
+        notifyRequestInfo(projection, call);
+        assert.equal(writes.length, recoveredWrites);
     }
 });
 

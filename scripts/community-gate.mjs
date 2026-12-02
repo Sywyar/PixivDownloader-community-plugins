@@ -5,7 +5,7 @@ import path from 'node:path';
 import { api, id, sha, list, policy, prefix, main, API_BYTES } from './github.mjs';
 import { evaluate, hash } from './sdk.mjs';
 import { prepareSubmission } from './submission-sdk.mjs';
-import { versionContext } from './version-review.mjs';
+import { readVersionCandidate, versionContext } from './version-review.mjs';
 import { gatePath, execution, notificationExecution, facts, fingerprint, event, pull, prValue, classify, protectedSource } from './platform.mjs';
 import { attachDecisions, loadDecisions } from './decisions.mjs';
 import { finalizeReleases } from './publication-releases.mjs';
@@ -65,11 +65,22 @@ export async function publish(number, context, prepared, call = api, write = api
             if (id(check.app.id) !== id(policy.gateApp.id) || check.head_sha !== head) {
                 throw new Error('CHECK_PUBLISHER_MISMATCH');
             }
+            identity.checkId ??= checks[0];
         }
+        identity.draft = pr.draft;
         if (prepared instanceof Error) throw prepared;
-        const version = await resolveVersion(number, prepared, context.current, call, readGit);
+        const saveRequestInfo = (checked, request, requestCall = call) => {
+            const requestInfo = readRequestInfo(prepared, checked, request, requestCall);
+            if (requestInfo) identity.requestInfo = requestInfo;
+        };
+        const onChecked = (checked, request) => {
+            if (request.head.sha !== head || checked.pr?.head !== head
+                || checked.pr?.headId !== id(pr.head.repo.id)) throw new Error('PR_OR_BASE_CHANGED');
+            saveRequestInfo(checked, request);
+        };
+        const version = await resolveVersion(number, prepared, context.current, call, readGit, { onChecked });
         const reviewCall = version?.completion?.reviewCall ?? call;
-        const requestInfo = readRequestInfo(prepared, version?.checked, pull(number, reviewCall), reviewCall);
+        if (!identity.requestInfo) saveRequestInfo(version?.checked, pull(number, reviewCall), reviewCall);
         const emergency = authorizeEmergencyKeys(prepared, version?.checked, context.current, pull(number, reviewCall), call, undefined, version?.transferRepresentations);
         const collect = () => {
             const input = facts(number, prepared, context.current, reviewCall, version);
@@ -132,7 +143,7 @@ export async function publish(number, context, prepared, call = api, write = api
         }
         // 维护合并没有目录应用动作；只有发布执行器能显示 awaiting-apply/completed。
         if (!version && result.snapshot.state === 'MERGED') labels.splice(labels.indexOf('state:awaiting-apply'), 1);
-        return { ...identity, labels, summary, ...(requestInfo ? { requestInfo } : {}),
+        return { ...identity, labels, summary,
             ...(ownerReview?.status === 'REJECTED' ? { rejectedTransfer: { checked: version.checked,
                 requestHead: pull(number, reviewCall).head.sha } } : {}) };
     } catch (error) {
@@ -145,7 +156,13 @@ export async function publish(number, context, prepared, call = api, write = api
         }
         console.error('PR #' + number + ': ' + error.message);
         if (failures.length) throw new Error('CHECK_REVOCATION_FAILED: ' + failures.join(', '));
-        if (pending) return { ...identity, labels: ['review:pending'], summary: 'No complete verified candidate is visible. Check that candidate archival has finished and the trusted workflow token can read Draft Releases. Admission remains pending.' };
+        if (pending) {
+            const archive = context.failedArchive;
+            const hint = archive
+                ? `[Candidate archive run ${archive.runId}, attempt ${archive.attempt}](https://github.com/${policy.repository}/actions/runs/${archive.runId}/attempts/${archive.attempt}) failed. Check its log for this request.`
+                : 'Check that candidate archival has finished and the trusted workflow token can read Draft Releases.';
+            return { ...identity, labels: ['review:pending'], summary: `No complete verified candidate is visible. ${hint} Admission remains pending.` };
+        }
         if (pr.state === 'closed' && pr.merged) return { ...identity, labels: ['state:apply-failed'], error: error.message,
             summary: 'Protected state or release readback failed. Admission checks retain their original results; inspect the publication workflow before retrying.' };
         return { ...identity, labels: ['ci:blocked', 'review:pending'], error: error.message,
@@ -153,6 +170,18 @@ export async function publish(number, context, prepared, call = api, write = api
                 ? 'GitHub rejected the Draft Release listing request with HTTP 401 or 403. Check the trusted workflow token, job permissions and API limits. Admission remains blocked.'
                 : 'Admission could not be verified. See the trusted workflow log. This PR is not ready.' };
     }
+}
+
+function latestGateProjection(projection, call) {
+    if (projection.checkId === undefined) return true;
+    const name = policy.requiredContexts[0], checkId = id(projection.checkId), request = ':' + id(projection.number);
+    const endpoint = `${prefix}/commits/${sha(projection.head)}/check-runs?check_name=${encodeURIComponent(name)}&app_id=${id(policy.gateApp.id)}&filter=all`;
+    const checks = list(endpoint, 'check_runs', call).filter(check =>
+        check.name === name && id(check.app.id) === id(policy.gateApp.id)
+        && check.head_sha === projection.head && check.external_id?.endsWith(request));
+    if (checks.some(check => BigInt(id(check.id)) > BigInt(checkId))) return false;
+    if (!checks.some(check => id(check.id) === checkId)) throw new Error('GATE_NOTIFICATION_CHECK_MISSING');
+    return true;
 }
 
 export function notify(projections, call = api) {
@@ -164,29 +193,35 @@ export function notify(projections, call = api) {
         const number = Number(id(projection.number));
         const matches = () => {
             const pr = pull(number, call);
-            return pr.head.sha === projection.head && (projection.state === undefined || pr.state === projection.state && pr.merged === projection.merged);
+            return pr.head.sha === projection.head && (projection.state === undefined || pr.state === projection.state && pr.merged === projection.merged)
+                && (projection.draft === undefined || pr.draft === projection.draft);
         };
         if (!matches()) continue;
+        if (!latestGateProjection(projection, call)) {
+            console.log('PR #' + number + ': skipping superseded Gate projection ' + id(projection.checkId));
+            continue;
+        }
         if (projection.execution) {
             if (typeof projection.summary !== 'string') throw new Error('SUMMARY_PROJECTION_INVALID');
             const marker = '<!-- community-request-execution -->';
             const run = id(projection.execution.runId), attempt = id(projection.execution.attempt);
             const body = `${marker}\nHead: ${sha(projection.head)}\n\n### Request execution\n\n[Workflow run ${run}, attempt ${attempt}](https://github.com/${policy.repository}/actions/runs/${run}/attempts/${attempt})\n\n${projection.summary}`;
-            updateComment(number, marker, body, matches, call);
-            notifyRequestInfo(projection, call);
+            try { updateComment(number, marker, body, matches, call); }
+            finally { notifyRequestInfo(projection, call); }
             continue;
         }
-        if (!Array.isArray(projection.labels) || projection.labels.some(name => typeof name !== 'string')) throw new Error('LABEL_PROJECTION_INVALID');
-        updateRequestLabels(number, { operations: projection.labels.filter(name => name.startsWith('type:')),
-            states: projection.labels.filter(name => !name.startsWith('type:')) }, call);
-        if (typeof projection.summary !== 'string') throw new Error('SUMMARY_PROJECTION_INVALID');
-        const marker = '<!-- community-review-summary -->';
-        const body = marker + '\nHead: ' + projection.head + '\n\n' + projection.summary;
-        updateComment(number, marker, body, matches, call);
-        notifyRequestInfo(projection, call);
+        try {
+            if (!Array.isArray(projection.labels) || projection.labels.some(name => typeof name !== 'string')) throw new Error('LABEL_PROJECTION_INVALID');
+            updateRequestLabels(number, { operations: projection.labels.filter(name => name.startsWith('type:')),
+                states: projection.labels.filter(name => !name.startsWith('type:')) }, call);
+            if (typeof projection.summary !== 'string') throw new Error('SUMMARY_PROJECTION_INVALID');
+            const marker = '<!-- community-review-summary -->';
+            const body = marker + '\nHead: ' + projection.head + '\n\n' + projection.summary;
+            updateComment(number, marker, body, matches, call);
+        } finally { notifyRequestInfo(projection, call); }
         if (projection.rejectedTransfer && closeRejectedTransfer(projection, call)) {
             // job token 的关闭动作不会再唤醒其它 workflow，当前通知直接记录终态。
-            notify([{ ...projection, rejectedTransfer: undefined, state: 'closed', merged: false, labels: ['state:closed'],
+            notify([{ ...projection, checkId: undefined, rejectedTransfer: undefined, state: 'closed', merged: false, labels: ['state:closed'],
                 summary: 'The original owner rejected this transfer. The request is closed; ownership was not changed.' }], call);
         }
     }
@@ -263,13 +298,18 @@ export function restoreVersions(bytes, context, sdk, readGit) {
     return value.rows;
 }
 
-export async function preparedVersion(number, context, prepared, rows, call = api, readGit) {
-    if (rows === null) return versionContext(number, prepared, context.current, call, readGit);
+export async function preparedVersion(number, context, prepared, rows, call = api, readGit, options) {
+    if (rows === null) return versionContext(number, prepared, context.current, call, readGit, options);
     const row = rows.find(row => row.number === number), pr = pull(number, call);
     if (!row) throw new Error('GATE_TRANSFER_CHANGED');
     // 队列外准备的结果可能已被签名流程推进；废弃整份快照并重新验签，不复用旧授权。
     if (row.head !== pr.head.sha || row.base !== pr.base.sha || row.state !== pr.state || row.merged !== pr.merged) {
-        return versionContext(number, prepared, context.current, call, readGit);
+        return versionContext(number, prepared, context.current, call, readGit, options);
+    }
+    if (row.checked) options?.onChecked?.(row.checked, pr);
+    // 归档可在 PR head 和 base 均不变时完成或恢复，出队后重新读取候选。
+    if (row.retryCandidate) {
+        return readVersionCandidate(row.checked, pr, prepared, context.current, call, readGit);
     }
     if (row.error) throw new Error(row.error);
     if (row.version?.completion) row.version.completion.reviewCall = reviewedRequestCall(row.version.completion.receipt, call);
@@ -284,6 +324,11 @@ export async function gate(mode) {
         fs.appendFileSync(process.env.GITHUB_OUTPUT, 'requests=false\nprojections=[]\n', 'utf8');
         return;
     }
+    const trigger = payload.workflow_run;
+    if (trigger?.path === archivePath && String(trigger.repository?.id) === policy.repositoryId
+        && ['failure', 'timed_out'].includes(trigger.conclusion)) {
+        context.failedArchive = { runId: id(trigger.id), attempt: id(trigger.run_attempt) };
+    }
     let prepared;
     try { prepared = prepareSubmission(); } catch (error) { prepared = error; }
     if (mode === 'prepare') {
@@ -291,13 +336,16 @@ export async function gate(mode) {
         const rows = [];
         for (const number of numbers) {
             const pr = pull(number);
+            const row = { number, head: pr.head.sha, base: pr.base.sha, state: pr.state, merged: pr.merged };
+            let checked, version;
             try {
-                const version = pr.state === 'open' ? await versionContext(number, prepared, context.current) : null;
+                version = pr.state === 'open' ? await versionContext(number, prepared, context.current, api, undefined,
+                    { onChecked: value => { checked = value; } }) : null;
                 const reviewed = pull(number, version?.completion?.reviewCall ?? api, context.current);
                 authorizeStatus({ after: { pr: prValue(reviewed) }, evidence: [] }, prepared, context, version, reviewed);
-                rows.push({ number, head: pr.head.sha, base: pr.base.sha, state: pr.state, merged: pr.merged, version });
+                rows.push({ ...row, version });
             }
-            catch (error) { rows.push({ number, head: pr.head.sha, base: pr.base.sha, state: pr.state, merged: pr.merged, error: error.message }); }
+            catch (error) { rows.push({ ...row, checked, retryCandidate: Boolean(checked && !version), error: error.message }); }
         }
         const file = path.join(prepared.workspace, 'gate-input.json');
         fs.writeFileSync(file, freezeVersions(context, rows, prepared), { flag: 'wx' });
@@ -315,7 +363,7 @@ export async function gate(mode) {
         // 准备或交接失败也必须撤回同 head 的旧成功，不能只让 job 失败而保留准入。
         prepared = error;
     }
-    const resolve = number => preparedVersion(number, context, prepared, rows);
+    const resolve = (number, sdk, _current, call, readGit, options) => preparedVersion(number, context, sdk, rows, call, readGit, options);
     const projections = [];
     for (const number of numbers) projections.push(await publish(number, context, prepared, api, api, undefined, resolve));
     fs.appendFileSync(process.env.GITHUB_OUTPUT, 'projections=' + JSON.stringify(projections) + '\n', 'utf8');
