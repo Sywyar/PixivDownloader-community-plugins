@@ -6,6 +6,7 @@ import { root, hash } from './sdk.mjs';
 import { observe } from './submission-progress.mjs';
 import { githubRequest } from './submission-github.mjs';
 import { toolJson } from './tool-process.mjs';
+import { isMarketAsset } from './market-assets.mjs';
 
 // GitHub API 的重定向及认证由已有 gh 客户端处理；二进制入口只接受本仓库的数字 asset ID。
 export function downloadCandidate(endpoint, file, maximum, expected, execute = execFileSync) {
@@ -36,10 +37,11 @@ export function downloadGithubBinary(endpoint, file, maximum, expected, execute 
     return { size: bytes.length, sha256: hash(bytes) };
 }
 
-export function uploadCandidate(releaseId, file, name) {
-    if (!/^(?:candidate\.json|archive-attestation\.json|publication(?:-attestation)?\.json|community-signature\.json|review\.json|pixivdownload-plugin-[A-Za-z0-9._+-]+\.(?:jar|zip)|source\.zip|review-evidence\.zip)$/u.test(name)
+export function uploadCandidate(releaseId, file, name, execute = execFileSync) {
+    if (!(isMarketAsset(name)
+        || /^(?:candidate\.json|archive-attestation\.json|publication(?:-attestation)?\.json|community-signature\.json|review\.json|pixivdownload-plugin-[A-Za-z0-9._+-]+\.(?:jar|zip)|source\.zip|review-evidence\.zip)$/u.test(name))
         || !fs.lstatSync(file).isFile()) throw new Error('CANDIDATE_UPLOAD_INVALID');
-    return uploadGithubBinary(prefix, releaseId, file, name);
+    return uploadGithubBinary(prefix, releaseId, file, name, execute);
 }
 
 export function uploadGithubBinary(repository, releaseId, file, name, execute = execFileSync) {
