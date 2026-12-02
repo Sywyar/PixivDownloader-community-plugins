@@ -54,7 +54,7 @@ function checkCI(call, prefix, repository, source, candidate) {
         || jobs[0].status !== 'completed' || jobs[0].conclusion !== 'success') throw new Error('CANDIDATE_CI_NOT_PASSED');
 }
 
-export async function sourceCandidate(context, source, selection, profileId, transfer = downloadGithubBinary, publicDownload = download, upload = uploadGithubBinary) {
+export async function sourceCandidate(context, source, selection, profileId, transfer = context.transport?.binary ?? downloadGithubBinary, publicDownload = context.transport?.download ?? download, upload = uploadGithubBinary) {
     const { sdk, ui, call = github } = context;
     const repository = checkedRepository(source.name, call);
     const repoId = id(repository.id);

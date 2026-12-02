@@ -10,6 +10,7 @@ import { sourceCandidate } from './submission-candidate.mjs';
 import { contentRelease } from './submission-content-release.mjs';
 import { locales } from './submission-ui.mjs';
 import { versionAvailable } from './submission-check.mjs';
+import { readRevision, recoverRevision, revisionDelta, revisionPublisher } from './submission-revision.mjs';
 
 // 启动目录只定位上次使用的项目；恢复前仍须用 GitHub 数字身份和当前源码核对。
 export function sessionLocator(directory, home = submissionHome()) {
@@ -31,9 +32,9 @@ export function sessionLocator(directory, home = submissionHome()) {
                 const session = data.actors?.[ref.actorId]?.session;
                 if (!session) return null;
                 if (session.schemaVersion !== 1 || !Array.isArray(session.navigation)
-                    || !['publish', 'withdraw', 'YANK', 'UNYANK', 'REVOKE', 'rotation', 'transfer', 'emergency'].includes(session.operation)
+                    || !['publish', 'revise', 'withdraw', 'YANK', 'UNYANK', 'REVOKE', 'rotation', 'transfer', 'emergency'].includes(session.operation)
                     || !locales.includes(session.locale)
-                    || management && (session.operation === 'publish' || session.sourceCommit !== null)
+                    || management && (['publish', 'revise'].includes(session.operation) || session.sourceCommit !== null)
                     || session.navigation.some(answer => !answer || !Array.isArray(answer.signature)
                         || !['ask', 'multiline', 'select', 'multiselect', 'confirm'].includes(answer.signature[0]))) throw new Error();
                 return { identity, actorId: ref.actorId, session };
@@ -66,8 +67,12 @@ export function savePrepared(context, prepared) {
     if (fs.existsSync(target)) {
         if (!readFile(target, API_BYTES).equals(bytes)) throw new Error('PROJECT_SESSION_CHANGED');
     } else fs.writeFileSync(target, bytes, { flag: 'wx', mode: 0o600 });
-    saveSession(context, { prepared: { files, size, digest, title: prepared.title,
-        snapshot: prepared.snapshot ?? context.snapshot, source: prepared.sourceRelease ? sourceFacts(context.projectRoot) : null,
+    const source = prepared.sourceRelease ? sourceFacts(context.projectRoot) : null;
+    saveSession(context, { ...(prepared.revision ? { expectedRevision: prepared.revision } : {}),
+        ...(context.replacingPrepared && source ? { sourceCommit: source.commit } : {}),
+        prepared: { files, size, digest, title: prepared.title,
+        revision: prepared.revision, pushedHead: prepared.pushedHead,
+        snapshot: prepared.snapshot ?? context.snapshot, source,
         sourceRelease: prepared.sourceRelease ?? null, previousMarket: prepared.previousMarket ?? null } });
 }
 
@@ -94,21 +99,67 @@ export function preparedChanges(store) {
     return { ...prepared, changes, ...(contentFiles.size ? { contentFiles } : {}) };
 }
 
-export async function restorePrepared(context) {
-    const prepared = preparedChanges(context.store);
-    if (!prepared) return null;
+function checkPreparedSnapshot(context, prepared) {
     // 主线前进不改变已签名的请求字节；调用方仍须按当前状态完整校验并重新确认。
     sha(prepared.snapshot?.base);
     if (!isDeepStrictEqual({ ...prepared.snapshot, base: context.snapshot.base,
         ...(context.snapshot.masterBase ? { masterBase: context.snapshot.masterBase } : {}) }, context.snapshot)) throw new Error('SESSION_IDENTITY_CHANGED');
-    if (!prepared.sourceRelease) return prepared;
-    const source = sourceFacts(context.projectRoot);
-    if (!isDeepStrictEqual(source, prepared.source)) throw new Error('SOURCE_CHANGED');
+}
+
+export async function recoverPreparedRevision(context, prepared) {
+    checkPreparedSnapshot(context, prepared);
+    const { revision, pushedHead, changes } = prepared;
+    const { snapshot, sdk, state, call, transport } = context;
+    const remote = await recoverRevision(snapshot, revision, sdk, call, pushedHead, transport?.wait, { allowMerged: true });
+    if (remote.merged) {
+        const bytes = changes.get(revision.file);
+        if (!bytes) throw new Error('REVISION_TARGET_CHANGED');
+        const submission = sdk.document('SUBMISSION', bytes, revision.file).value;
+        const original = versionAvailable(state, submission.pluginId, submission.version, submission.package.sha256);
+        const record = original?.value;
+        if (!record || record.owner.publisherId !== revision.publisherId || submission.publisherId !== revision.publisherId
+            || revision.file !== `submissions/${record.owner.accountId}/${record.pluginId}/${record.version}.json`
+            || record.owner.accountType === 'User' && record.owner.accountId !== snapshot.actor.id
+            || record.sourceCommit !== submission.source.commit || record.package.expectedSize !== submission.package.expectedSize
+            || !state.reference(record.submissionRef).equals(bytes)) throw new Error('REVISION_TARGET_CHANGED');
+        return { original };
+    }
+    if (remote.pull.head.sha !== pushedHead) return null;
+    if (revisionDelta(remote.changes, changes).length) throw new Error('REVISION_TARGET_CHANGED');
+    return { outcome: { number: remote.pull.number, head: pushedHead, url: remote.pull.html_url, reused: true } };
+}
+
+export async function restorePrepared(context, findPendingVersion) {
+    const prepared = preparedChanges(context.store);
+    if (!prepared) return null;
+    if (prepared.revision && prepared.pushedHead) {
+        const recovered = await recoverPreparedRevision(context, prepared);
+        if (recovered) return { ...prepared, ...recovered };
+    } else checkPreparedSnapshot(context, prepared);
+    if (!prepared.sourceRelease && !findPendingVersion) return prepared;
     const files = [...prepared.changes.keys()].filter(file => file.startsWith('submissions/'));
+    if (!files.length && !prepared.sourceRelease) return prepared;
     if (files.length !== 1) throw new Error('PROJECT_SESSION_INVALID');
     const submission = context.sdk.document('SUBMISSION', prepared.changes.get(files[0]), files[0]).value;
     const original = versionAvailable(context.state, submission.pluginId, submission.version, submission.package.sha256);
-    if (original) return { ...prepared, original };
+    if (original) {
+        if (prepared.revision) throw new Error('REVISION_TARGET_CHANGED');
+        return { ...prepared, original };
+    }
+    const pending = !prepared.revision && findPendingVersion?.(submission);
+    if (pending) return { ...prepared, pending };
+    if (prepared.revision) {
+        const file = `publishers/${files[0].split('/')[1]}/${submission.publisherId}.json`;
+        if (prepared.changes.has(file) && context.state.tree.has(file)) {
+            const previous = readRevision(context.snapshot, prepared.revision, context.sdk, context.call);
+            if (!isDeepStrictEqual(prepared.changes.get(file), previous.changes.get(file))) throw new Error('REVISION_TARGET_CHANGED');
+            revisionPublisher(context.state, previous, context.sdk);
+            prepared.changes.delete(file);
+        }
+    }
+    if (!prepared.sourceRelease) return prepared;
+    const source = sourceFacts(context.projectRoot);
+    if (!isDeepStrictEqual(source, prepared.source)) throw new Error('SOURCE_CHANGED');
     const candidate = await sourceCandidate({ ...context, resumeCandidateId: prepared.sourceRelease.id, resumeCandidateTag: prepared.sourceRelease.tag }, source,
         { projectDir: submission.buildProfile.projectDir }, submission.buildProfile.id);
     if (candidate.sourceRelease.repository !== prepared.sourceRelease.repository || candidate.sourceRelease.tag !== prepared.sourceRelease.tag

@@ -82,7 +82,11 @@ test('冻结源码精确提取本版日志，HTML 原文件进入附件并投影
     fs.writeFileSync(path.join(root, 'README.html'), html);
     const previews = [];
     const ui = { text: key => key, say: (_key, value) => assert.fail(JSON.stringify(value)),
-        select: (key, _values, _label, initial) => key === 'contentFormat' ? initial : 'contentRepository',
+        select: (key, values, _label, initial) => {
+            if (key === 'contentFormat') return initial;
+            assert(!values.includes('keepContent'));
+            return 'contentRepository';
+        },
         ask: (_key, suggestion, validate) => { validate(suggestion); return suggestion; },
         confirm: (key, data) => {
             if (key === 'contentPreview') {
@@ -92,7 +96,9 @@ test('冻结源码精确提取本版日志，HTML 原文件进入附件并投影
             return true;
         } };
     const source = { repository: 'https://github.com/example/plugin', commit: 'a'.repeat(40) };
-    const result = await contentFields({ sdk, ui }, root, source, { defaultLocale: 'en' }, { pluginId: 'test', version: '8.2.6' }, '.');
+    const previous = { readme: { en: { format: 'html', sourcePath: 'README.html',
+        sourceUrl: source.repository + '/blob/' + 'b'.repeat(40) + '/README.html' } } };
+    const result = await contentFields({ sdk, ui }, root, source, { defaultLocale: 'en' }, { pluginId: 'test', version: '8.2.6' }, '.', previous);
     assert.equal(result.files.size, 3);
     const notes = result.files.get(result.content.releaseNotes.en.asset.name).toString();
     assert(notes.includes('### Features')); assert(!notes.includes('Old feature'));
@@ -112,6 +118,30 @@ test('冻结源码精确提取本版日志，HTML 原文件进入附件并投影
     assert.equal(catalog.readme.en.sourceUrl, result.content.readme.en.sourceUrl);
     fs.appendFileSync(path.join(frozen, result.content.readme.en.asset.name), 'changed');
     assert.throws(() => sdk.invoke({ command: 'content', value: result.content, root: frozen, locale: 'en' }));
+});
+
+test('复用文档仅保留适用的来源和语言，重新核对附件原始大小及摘要', async () => {
+    const bytes = Buffer.from('# Local readme'), sha256 = hash(bytes), name = `content-${sha256}.md`;
+    const source = { repository: 'https://github.com/example/plugin', commit: 'b'.repeat(40) };
+    const url = `${source.repository}/releases/download/market-content-test-8.3.7/${name}`;
+    const document = { format: 'markdown', sourcePath: 'README.md', resources: {},
+        asset: { name, url, mediaType: 'text/markdown', size: bytes.length, sha256 } };
+    const previous = { readme: { en: document, ja: { ...document, sourceUrl: source.repository + '/blob/' + 'a'.repeat(40) + '/README.md' } } };
+    const ui = { text: key => key, select(key, choices) {
+        if (key !== 'readmeSource') return 'contentNone';
+        assert(choices.includes('keepContent'));
+        return 'keepContent';
+    } };
+    const prepare = download => contentFields({ sdk, ui, transport: { download } }, sdk.workspace,
+        source, { defaultLocale: 'en' }, { pluginId: 'test', version: '8.3.7' }, '.', previous);
+    const kept = await prepare((actual, output, max, expected) => {
+        assert.deepEqual([actual, max, expected.sha256], [url, bytes.length, sha256]);
+        fs.writeFileSync(output, bytes);
+    });
+    assert.deepEqual(kept.content, { readme: { en: document } });
+    assert.deepEqual(kept.files.get(name), bytes);
+    await assert.rejects(prepare(() => { throw new Error('DOWNLOAD_HTTP_STATUS'); }), /DOWNLOAD_HTTP_STATUS/u);
+    await assert.rejects(prepare((_url, output) => fs.writeFileSync(output, Buffer.alloc(bytes.length))), /CONTENT_ASSET_CHANGED/u);
 });
 
 test('缺失版本必须显式选择跳过；手工多行不被 trim 或压成单行', async () => {

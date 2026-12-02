@@ -42,6 +42,19 @@ const messages = {
     provideProof: ['使用当前私钥在本机生成证明（推荐）', 'Generate proof locally with the current private key (recommended)', '使用目前私鑰在本機產生證明（建議）', '現在の秘密鍵でローカルに証明を生成（推奨）', '현재 개인 키로 로컬에서 증명 생성 (권장)'],
     skipProof: ['不提供密钥证明，申请人工审核', 'Continue without key proof and request human review', '不提供金鑰證明，申請人工審核', '鍵の証明を提供せず、審査を申請', '키 증명 없이 수동 검토 요청'],
     operation: ['社区操作', 'Community operation', '社群操作', 'コミュニティ操作', '커뮤니티 작업'],
+    revise: ['修订现有投稿', 'Revise an existing submission', '修訂現有投稿', '既存の投稿を修正', '기존 제출 수정'],
+    pendingVersionFound: ['找到你正在审核的投稿', 'Your submission is under review', '找到你正在審核的投稿', '審査中の投稿が見つかりました', '검토 중인 제출을 찾았습니다'],
+    pendingAction: ['如何处理原投稿？', 'What would you like to do with this PR?', '如何處理原投稿？', 'この PR をどうしますか？', '기존 PR을 어떻게 처리할까요?'],
+    viewPending: ['查看原 PR', 'View the original PR', '查看原 PR', '既存の PR を表示', '기존 PR 보기'],
+    keepFullChangelog: ['保留原投稿的完整 CHANGELOG？', 'Keep the previously submitted full CHANGELOG?', '保留原投稿的完整 CHANGELOG？', '投稿済みの完全な CHANGELOG を保持しますか？', '기존에 제출한 전체 CHANGELOG를 유지할까요?'],
+    keepContent: ['保留原投稿的文档及附件', 'Keep the submitted documents and attachments', '保留原投稿的文件及附件', '投稿済みの文書と添付を保持', '기존 문서와 첨부 파일 유지'],
+    sourceFormUpdated: ['本地源码提交已变化，请按当前候选重新核对表单。', 'The local source commit changed. Review the form for the current candidate.', '本機原始碼提交已變更，請核對目前候選。', 'ソースが更新されました。現在の候補を確認してください。', '소스 커밋이 변경되었습니다. 현재 후보를 확인하세요.'],
+    PUSH_REVISION: ['快进推送至原 PR，等待维护者重新审核', 'Fast-forward the original PR for a new review', '快進推送至原 PR，等待重新審核', '元の PR を早送りして再審査', '기존 PR에 빨리 감기로 푸시하고 재검토 요청'],
+    revision: ['原投稿', 'Original submission', '原投稿', '元の投稿', '기존 제출'],
+    prNumber: ['PR 编号', 'PR number', 'PR 編號', 'PR 番号', 'PR 번호'],
+    revisedFiles: ['相对原 head 的文件变更', 'File changes from the original head', '相對原 head 的檔案變更', '元の head からのファイル変更', '기존 head 대비 파일 변경 사항'],
+    revisedFields: ['投稿内容变更', 'Submission changes', '投稿內容變更', '投稿内容の変更', '제출 내용 변경 사항'],
+    revisionPreview: ['确认将这些变更推送到上述 PR？', 'Push these changes to the PR shown above?', '確認將這些變更推送至上述 PR？', '表示された PR に変更を push しますか？', '위 PR에 변경 사항을 푸시할까요?'],
     publish: ['发布或更新插件', 'Publish or update a plugin', '發布或更新外掛', 'プラグインの公開・更新', '플러그인 게시 또는 업데이트'],
     YANK: ['隐藏版本（YANK）', 'Hide a version (YANK)', '隱藏版本（YANK）', 'バージョンを非表示（YANK）', '버전 숨기기 (YANK)'],
     UNYANK: ['恢复隐藏版本（UNYANK）', 'Restore a hidden version (UNYANK)', '復原隱藏版本（UNYANK）', '非表示を解除（UNYANK）', '숨긴 버전 복원 (UNYANK)'],
@@ -102,6 +115,7 @@ const messages = {
     preview: ['核对完整预览；确认后创建提交、普通推送并创建 Ready PR。', 'Review the complete preview. Confirmation creates a commit, pushes normally and opens a Ready PR.', '核對完整預覽；確認後建立提交、一般推送及 Ready PR。', 'プレビュー全体を確認してください。確認後にコミット、通常の push、Ready PR の作成を行います。', '전체 미리 보기를 확인하세요. 확인하면 커밋, 일반 push 및 Ready PR을 생성합니다.'],
     cancelled: ['已取消', 'Cancelled', '已取消', 'キャンセルしました', '취소됨'],
     cleanupFailed: ['临时工作目录清理失败，操作结果保持有效；请关闭占用程序后删除此目录。', 'Temporary workspace cleanup failed. The operation result is still valid; close programs using this folder, then delete it.', '暫存工作目錄清理失敗，操作結果仍有效；請關閉占用程式後刪除此目錄。', '一時フォルダーを削除できませんでした。操作結果は有効です。使用中のプログラムを閉じてから削除してください。', '임시 폴더를 삭제하지 못했습니다. 작업 결과는 유효합니다. 폴더를 사용 중인 프로그램을 닫고 삭제하세요.'],
+    revised: ['已更新原 PR，请查看新提交的检查和审核意见。', 'The PR has been updated. Follow checks and reviews on the new commit.', '已更新原 PR，請查看新提交的檢查及審核意見。', '元の PR を更新しました。新しいコミットのチェックとレビューを確認してください。', '기존 PR을 업데이트했습니다. 새 커밋의 검사와 검토 의견을 확인하세요.'],
     submitted: ['PR 已创建，请在 PR 页面查看检查和处理进度。', 'The PR is ready. Follow checks and processing on its page.', 'PR 已建立，請在 PR 頁面查看檢查及處理進度。', 'PR を作成しました。PR ページでチェックと処理の進捗を確認できます。', 'PR을 만들었습니다. PR 페이지에서 검사 및 처리 진행 상황을 확인하세요.'],
     failed: ['向导已停止，请按具体错误说明处理后重试。', 'The wizard stopped. Follow the guidance for the specific error before retrying.', '精靈已停止，請依具體錯誤說明處理後重試。', 'ウィザードを停止しました。エラーの説明に従って対処してから再実行してください。', '마법사가 중지되었습니다. 구체적인 오류 안내에 따라 조치한 뒤 다시 시도하세요.'],
     downloadFailed: ['下载未完成，请按具体错误说明处理。', 'Download did not complete. Follow the guidance for the specific error.', '下載未完成，請依具體錯誤說明處理。', 'ダウンロードが完了しませんでした。エラーの説明に従って対処してください。', '다운로드가 완료되지 않았습니다. 구체적인 오류 안내에 따라 조치하세요.'],
@@ -231,12 +245,13 @@ export async function terminal(input = process.stdin, output = process.stdout, o
             prompts.note([
                 visible(value.title), visible(value.repository),
                 visible(value.actor.login) + ' → ' + visible(value.fork.name),
+                ...(value.revision ? [visible(value.revision.url), visible(value.revision.head)] : []),
                 visible(value.branch), `${text('files')}: ${value.files.length}`,
                 ...value.actions.map(action => text(action)),
             ].join('\n'), text('submissionSummary'), common);
             if (!await select('confirmSummary', [false, true], accepted => text(accepted ? 'confirmAction' : 'cancelAction'))) return false;
             prompts.note(formatMetadata(previewMetadata(value), text), text('details'), common);
-            say(key);
+            say(value.revision ? 'revisionPreview' : key);
         } else if (key === 'contentPreview') {
             const { contentText, ...metadata } = value;
             say(key, metadata);

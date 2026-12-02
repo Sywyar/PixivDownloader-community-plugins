@@ -137,8 +137,8 @@
     },
     {
       "path": "scripts/submission-candidate.mjs",
-      "size": 19627,
-      "sha256": "2486b1d27bc4140b588b8bfe8b1e93145456ef6d8cc871867d923d41cf2349e6"
+      "size": 19687,
+      "sha256": "61121cc088ced1614695c48f09d1e9a3d6836900bbaf4e4d45e2b03ca2032eb9"
     },
     {
       "path": "scripts/submission-check.mjs",
@@ -157,13 +157,13 @@
     },
     {
       "path": "scripts/submission-content-release.mjs",
-      "size": 6271,
-      "sha256": "959a632021bc4418672e8cad129199f868d5c34cbc0af08571d000fcdb1bb7f2"
+      "size": 6331,
+      "sha256": "60955d60080242c32c0621e587874d88f245f30917d6b197bc965cd2634d19a1"
     },
     {
       "path": "scripts/submission-content.mjs",
-      "size": 8828,
-      "sha256": "3db203876af0b5e3a8bee3c6ce2a4c794c6a2c51b9c65eb52e6ef96b9e592b71"
+      "size": 10344,
+      "sha256": "0d9c47544de72d6dd10bd64fb03dbe60eb19bcb28c2ac3ffa6fffc9f77695dc2"
     },
     {
       "path": "scripts/submission-current-state.mjs",
@@ -202,13 +202,13 @@
     },
     {
       "path": "scripts/submission-messages.mjs",
-      "size": 130907,
-      "sha256": "10b54aa23ceb0d2a880be4092dc028d3a4d63526cb5981950e30d7bee5439205"
+      "size": 133717,
+      "sha256": "c868e9cf0c4bd1749048afaa55cb214ee171be7d1167e586efbdfb73c117f6ef"
     },
     {
       "path": "scripts/submission-navigation.mjs",
-      "size": 5191,
-      "sha256": "6f1daf4fcc8900920b40d240d8dec4c976bd2716487ee4bcdbff85928138d082"
+      "size": 5237,
+      "sha256": "92dc2d112d846eab938a49559da22f36297af5f2519c31f2867a20453d46d189"
     },
     {
       "path": "scripts/submission-operations.mjs",
@@ -222,8 +222,8 @@
     },
     {
       "path": "scripts/submission-presentation.mjs",
-      "size": 4976,
-      "sha256": "947ea9c58044c5db6c023af2ddc36ea68a3f8ef2a5d8c9664c994ce239f1de78"
+      "size": 5143,
+      "sha256": "73b2be6cc62cfb19baac0369af2febf5a33c9d9537324f2ec8e5d4efd53306d3"
     },
     {
       "path": "scripts/submission-progress.mjs",
@@ -237,13 +237,18 @@
     },
     {
       "path": "scripts/submission-release.mjs",
-      "size": 17399,
-      "sha256": "0a6e96efebb4d156a98c23ee6f918c3a71560dc4de24fe28fed3f3109c89c618"
+      "size": 19429,
+      "sha256": "04c3b286f19c2833af408635b2abda1ce0820833c8c78ca066aff085671746fd"
     },
     {
       "path": "scripts/submission-retry.mjs",
       "size": 1538,
       "sha256": "cbd02d1ce1d6d216bbbac73383352a61973746141abea06fdcd1dfe3274e389e"
+    },
+    {
+      "path": "scripts/submission-revision.mjs",
+      "size": 9535,
+      "sha256": "15717476c303ee781c59f18fb67276616fc6e8f2ccd815fb1f60c979e3750ee7"
     },
     {
       "path": "scripts/submission-sdk.mjs",
@@ -252,8 +257,8 @@
     },
     {
       "path": "scripts/submission-session.mjs",
-      "size": 8833,
-      "sha256": "f0c41229d456b1efbcdec6cd0264f2753adf67f9a00bb4813192f711ba7590f4"
+      "size": 12096,
+      "sha256": "70599f72543e64a4b411814993305418d3fb3146e9ce12fd4795466baf9d263c"
     },
     {
       "path": "scripts/submission-signing.mjs",
@@ -277,8 +282,8 @@
     },
     {
       "path": "scripts/submission-ui.mjs",
-      "size": 33445,
-      "sha256": "c9c593aec7cc6718e43e12e2e348cd9ea6c262a0112f99b7beea26a6e22810ab"
+      "size": 36688,
+      "sha256": "e4e54b196f4559d90cb4fb1465f8fa1f93b729db6e1d71d37c82cb537ac0bb9c"
     },
     {
       "path": "scripts/submission-version-state.mjs",
@@ -297,13 +302,13 @@
     },
     {
       "path": "scripts/submission-write.mjs",
-      "size": 15041,
-      "sha256": "1f9c6def4001f922da40a24a58cc065b53cc0dea15d0f3a4d0bff507299ed8a3"
+      "size": 17052,
+      "sha256": "153639e0f2a37db535f2778c0de11d6d59c65b6447c7862c5be9edd904278fc1"
     },
     {
       "path": "scripts/submit.mjs",
-      "size": 18417,
-      "sha256": "04d2802db3b64ee7eb48b2198f505d17a6b64946a382736c30527d4814ab65b9"
+      "size": 23232,
+      "sha256": "b4523aa081d782f25561e1175fa162cb926a626bf309db9a512d644fd3a29a14"
     },
     {
       "path": "scripts/tool-process.mjs",

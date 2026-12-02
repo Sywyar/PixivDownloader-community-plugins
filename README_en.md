@@ -39,6 +39,8 @@ gh auth setup-git
 
 ### 3. Run the submission wizard
 
+**Revising an open submission**. In the plugin project, select **Revise an existing submission**, or choose to revise the matching PR under **Publish or update a plugin**. First submissions and new versions of published plugins can keep their version number. For source or license changes, push the source commit and wait for candidate CI. For a summary, image or release-note change, use the existing candidate and publisher key. Check the PR number, original head and file changes before confirming. The wizard appends a commit to the same branch. Discussion stays on the PR, and the maintainer reviews the new head. If the branch changes, inspect the PR before restarting. After an interrupted push, resume the saved session to check the result.
+
 From your SDK project directory (replace the path with your actual project folder):
 
 ```powershell

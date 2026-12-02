@@ -81,7 +81,7 @@ npm run labels:apply
 | `MANUAL_SCAN_ACCEPTED` | 确认未完成扫描已由人工补充复核，绑定扫描 `runId` 与 `attempt`（不豁免已知发现） |
 | `REVOKE_DECISION` | 按目标裁决的 SHA-256 追加撤销记录（保留原证据） |
 
-作者更换 PR head 后必须重新审核，新扫描不继承旧 head 的误报或补扫裁决。需要使用当前主线工具重跑静态检查与隔离重建时，在 `master` 运行 **Submission static check** 并填入 PR 编号。
+投稿向导只在作者的开放版本 PR 上修订投稿。换钥、状态请求、所有权转移、紧急声明及自动续签沿用各自的请求身份和签名流程。修订会触发原 PR 的 `synchronize` 检查，维护者可在同一讨论中对照新提交。作者更换 PR head 后必须重新审核，新扫描不继承旧 head 的误报或补扫裁决。需要使用当前主线工具重跑静态检查与隔离重建时，在 `master` 运行 **Submission static check** 并填入 PR 编号。
 
 ### 候选归档与自动清理
 
