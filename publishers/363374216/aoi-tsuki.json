@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "publisherId": "aoi-tsuki",
+  "displayName": "aoi-tsuki",
+  "githubAccount": {
+    "id": "363374216",
+    "type": "User",
+    "loginAtRegistration": "aoi-tsuki"
+  },
+  "signingKeys": [
+    {
+      "keyId": "d57d0cf1-1eed-42a4-94cc-ef6af9333866",
+      "algorithm": "Ed25519",
+      "publicKeySpkiBase64": "MCowBQYDK2VwAyEAX9BpZTLLJeXtpRyAKK6eE7WERQv3o0XF7dAt6uDM2pM=",
+      "state": "ACTIVE"
+    }
+  ]
+}
