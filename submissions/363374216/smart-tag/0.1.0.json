@@ -5,12 +5,12 @@
   "version": "0.1.0",
   "source": {
     "repository": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag",
-    "commit": "8f815fbfe55dd115f0cb1231b232cea75bc06817",
+    "commit": "05df8d2d1413db00598d1f853153cb73aadc18a1",
     "previousReviewedCommit": null,
     "archive": {
-      "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/archive/8f815fbfe55dd115f0cb1231b232cea75bc06817.zip",
-      "size": 116908,
-      "sha256": "82cf38f099808491f50b9c17b0e78f8342d82db4c640aaee437219dd31bda372"
+      "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/archive/05df8d2d1413db00598d1f853153cb73aadc18a1.zip",
+      "size": 124738,
+      "sha256": "170a3ea1ceaff2f4b4d11ca4c5b38aedccd366a5673c96b3fce5a48d46af7e35"
     }
   },
   "buildProfile": {
@@ -46,14 +46,14 @@
     }
   },
   "package": {
-    "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/candidate-smart-tag-0.1.0-8f815fbfe55dd115f0cb1231b232cea75bc06817/pixivdownload-plugin-smart-tag-0.1.0.jar",
-    "expectedSize": 66262,
-    "sha256": "7b97ceba3f1ada154c1f6c175bdf37d077567125c71ea92ff3ea03e67c9eedbc",
+    "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/candidate-smart-tag-0.1.0-05df8d2d1413db00598d1f853153cb73aadc18a1/pixivdownload-plugin-smart-tag-0.1.0.jar",
+    "expectedSize": 71018,
+    "sha256": "fc7bc3b58a1484ebb01a11b3b229f12b047956456fecc8f9490708ddf8bcc544",
     "signature": {
       "formatVersion": 1,
       "algorithm": "Ed25519",
       "keyId": "d57d0cf1-1eed-42a4-94cc-ef6af9333866",
-      "value": "644TqEseb/oO39i0TAEkS0R2HlBFu46gH7x10u4xB8+n1BcyG0HCJxT7uF2OVBwsYIB140OIcf/1KQoZGTzuBQ=="
+      "value": "TXpatal8H7bPDJ8DTDPRWYfImHoOCKB2BjV+c1V0nLyFggghLdrqZggRMVMCM/78x2Az0tyZ8DPZ5UmuCJfWAw=="
     }
   },
   "market": {
@@ -85,14 +85,14 @@
       "zh-CN": {
         "format": "markdown",
         "asset": {
-          "name": "content-e321a4a4e55bc3daab22844b78d1e4dd76b50d02ec31259016019a3f5124c1ec.md",
-          "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/market-content-smart-tag-0.1.0/content-e321a4a4e55bc3daab22844b78d1e4dd76b50d02ec31259016019a3f5124c1ec.md",
+          "name": "content-fa27046f20030b54ab675457ea4f34c68db221d1b9c19c1007cbdc7f3aa07f1b.md",
+          "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/market-content-smart-tag-0.1.0/content-fa27046f20030b54ab675457ea4f34c68db221d1b9c19c1007cbdc7f3aa07f1b.md",
           "mediaType": "text/markdown",
-          "size": 2195,
-          "sha256": "e321a4a4e55bc3daab22844b78d1e4dd76b50d02ec31259016019a3f5124c1ec"
+          "size": 3135,
+          "sha256": "fa27046f20030b54ab675457ea4f34c68db221d1b9c19c1007cbdc7f3aa07f1b"
         },
         "sourcePath": "CHANGELOG.md",
-        "sourceUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/blob/8f815fbfe55dd115f0cb1231b232cea75bc06817/CHANGELOG.md",
+        "sourceUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/blob/05df8d2d1413db00598d1f853153cb73aadc18a1/CHANGELOG.md",
         "resources": {}
       }
     },
@@ -100,14 +100,14 @@
       "zh-CN": {
         "format": "markdown",
         "asset": {
-          "name": "content-ee0cb427d1b58cdcc07840039c4b65f62d549ffa6cef2b791ba191231890d7b0.md",
-          "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/market-content-smart-tag-0.1.0/content-ee0cb427d1b58cdcc07840039c4b65f62d549ffa6cef2b791ba191231890d7b0.md",
+          "name": "content-4e0d127a538c7aafc89b7fb103a2985d49259d6e8b7c097de32b624732400b46.md",
+          "url": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/releases/download/market-content-smart-tag-0.1.0/content-4e0d127a538c7aafc89b7fb103a2985d49259d6e8b7c097de32b624732400b46.md",
           "mediaType": "text/markdown",
-          "size": 2208,
-          "sha256": "ee0cb427d1b58cdcc07840039c4b65f62d549ffa6cef2b791ba191231890d7b0"
+          "size": 3148,
+          "sha256": "4e0d127a538c7aafc89b7fb103a2985d49259d6e8b7c097de32b624732400b46"
         },
         "sourcePath": "CHANGELOG.md",
-        "sourceUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/blob/8f815fbfe55dd115f0cb1231b232cea75bc06817/CHANGELOG.md",
+        "sourceUrl": "https://github.com/aoi-tsuki/PixivDownloader-Plugin-Smart-Tag/blob/05df8d2d1413db00598d1f853153cb73aadc18a1/CHANGELOG.md",
         "resources": {}
       }
     }
