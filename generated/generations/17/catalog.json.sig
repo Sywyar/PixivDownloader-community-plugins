@@ -1,0 +1,1 @@
+{"formatVersion":1,"algorithm":"Ed25519","keyId":"community-release-b1cbdc37-b767-49fe-8f84-3b85bfde33b4","value":"JTPM/a1uO0wEAmvT1MHfN22L8XQk5AnwCCNPCPhp1AwRT0S+uLNf+okaOeZqYvyxaMeh/6okikiMK8f9k0zBBQ=="}
