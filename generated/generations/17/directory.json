@@ -1,0 +1,1 @@
+{"schemaVersion":1,"repositoryId":"pixivdownloader-community","sequence":17,"generatedAt":"2026-12-19T10:10:48Z","partitioning":"sha256-repository-id-prefix-2","shards":[{"prefix":"90","url":"shards/89f2cb357f538b63814e99a51f168b1c5deca7890b0b9e3524939297b62f7f48.json","size":949,"sha256":"89f2cb357f538b63814e99a51f168b1c5deca7890b0b9e3524939297b62f7f48"}]}

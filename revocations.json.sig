@@ -1,1 +1,1 @@
-{"formatVersion":1,"algorithm":"Ed25519","keyId":"community-release-b1cbdc37-b767-49fe-8f84-3b85bfde33b4","value":"O5otzgdNbQYT58ASDFYuoxmAxujKOz0sHF9jgv3f51P0K3ahqZUCnfHAwKCN4S5fQYck7mm4eW4Ggm1vDchsDg=="}
+{"formatVersion":1,"algorithm":"Ed25519","keyId":"community-release-b1cbdc37-b767-49fe-8f84-3b85bfde33b4","value":"UrNtqNhwsrhqiOBf9WDMCvGlLbT26c9pZLUFE11TMrADLvf2949I0CbRmVmJdr4RAoUu3SGwUV137bCn6WlxDg=="}
